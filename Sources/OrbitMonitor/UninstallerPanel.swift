@@ -76,6 +76,10 @@ fileprivate enum AppInventoryCache {
 
     fileprivate static func save(_ apps: [InstalledApp]) {
         guard let url = fileURL else { return }
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         let entry = AppListCache(savedAt: Date(), apps: apps)
         if let data = try? JSONEncoder().encode(entry) {
             try? data.write(to: url, options: [.atomic])
@@ -90,7 +94,9 @@ fileprivate enum AppInventoryCache {
     /// Per-user Application Support path so the cache survives app updates.
     private static var fileURL: URL? {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        return support?.appendingPathComponent(fileName)
+        return support?
+            .appendingPathComponent("local.v5xs.app", isDirectory: true)
+            .appendingPathComponent(fileName)
     }
 }
 
@@ -614,7 +620,7 @@ struct UninstallerPanel: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(gaugeText).font(.system(size: 40, weight: .heavy, design: .rounded))
                         .foregroundStyle(LinearGradient(colors: [UninstallStyle.mint, UninstallStyle.teal], startPoint: .leading, endPoint: .trailing))
-                    Text("GB").font(.system(size: 14, weight: .semibold)).foregroundStyle(UninstallStyle.muted)
+                    Text(gaugeUnit).font(.system(size: 14, weight: .semibold)).foregroundStyle(UninstallStyle.muted)
                 }
             }
             Text(gaugeBadge)
@@ -633,6 +639,10 @@ struct UninstallerPanel: View {
     private var gaugeBytes: Int64 {
         model.apps.filter { model.selected.contains($0.url) }
             .flatMap { app in files(of: app) }.filter { model.chosenFiles.contains($0.url) }.reduce(0) { $0 + $1.bytes }
+    }
+
+    private var gaugeUnit: String {
+        gaugeBytes >= 1_073_741_824 ? "GB" : "MB"
     }
 
     private var gaugeText: String {

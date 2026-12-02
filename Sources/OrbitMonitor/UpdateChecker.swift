@@ -11,7 +11,7 @@ enum UpdateState: Equatable, Sendable {
 }
 
 /// 负责「拉清单、比版本、报结果」，不做下载与安装。
-/// 更新源优先读 Info.plist 的 V5XSUpdateFeedURL，其次读环境变量 V5XS_UPDATE_FEED；
+/// 更新源优先读环境变量 V5XS_UPDATE_FEED（便于本地联调），其次读 Info.plist 的 V5XSUpdateFeedURL；
 /// 两者都没有时保持 idle，不发起任何网络请求。
 @MainActor
 final class UpdateChecker: ObservableObject {
@@ -177,8 +177,8 @@ final class UpdateChecker: ObservableObject {
 
     private static func feedURL(bundle: Bundle, environment: [String: String]) -> URL? {
         let candidates = [
-            bundle.object(forInfoDictionaryKey: "V5XSUpdateFeedURL") as? String,
-            environment["V5XS_UPDATE_FEED"]
+            environment["V5XS_UPDATE_FEED"],
+            bundle.object(forInfoDictionaryKey: "V5XSUpdateFeedURL") as? String
         ]
         for case let text? in candidates {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

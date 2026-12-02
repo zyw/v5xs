@@ -598,14 +598,19 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 }
 
+@MainActor
+final class SettingsNavigation: ObservableObject {
+    @Published var section: SettingsSection = .general
+}
+
 struct SettingsPanel: View {
     @ObservedObject var store: MonitorStore
     @ObservedObject var updates: UpdateChecker
     @ObservedObject var localization: Localization
     @ObservedObject var flow: UpdateFlow
-    /// 当前选中的分区。由外部持有（而不是 @State），
-    /// 这样「检查更新」可以从菜单直接跳到「更新」页，而不是只把窗口打开。
-    @Binding var selection: SettingsSection
+    /// 当前选中的分区。由外部持有（ObservableObject），
+    /// 这样「检查更新」可以从菜单直接跳到「更新」页，切换侧栏也能立即重绘。
+    @ObservedObject var navigation: SettingsNavigation
 
     private var cacheDays: Int { Int(store.appCacheDays.rounded()) }
 
@@ -623,9 +628,9 @@ struct SettingsPanel: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(SettingsSection.allCases) { section in
                 SidebarRow(section: section,
-                           isSelected: selection == section,
+                           isSelected: navigation.section == section,
                            title: section.title(localization)) {
-                    selection = section
+                    navigation.section = section
                 }
             }
             Spacer(minLength: 0)
@@ -638,7 +643,7 @@ struct SettingsPanel: View {
     /// 右侧内容随选中分区切换；每个分区各自是一个 grouped Form。
     @ViewBuilder
     private var content: some View {
-        switch selection {
+        switch navigation.section {
         case .general: generalPage
         case .monitoring: monitoringPage
         case .update: updatePage

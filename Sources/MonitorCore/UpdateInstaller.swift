@@ -17,7 +17,7 @@ public enum UpdateInstaller {
     }
 
     /// 已完成准备、可以退出的状态。
-    public struct Prepared: Equatable {
+    public struct Prepared: Equatable, Sendable {
         /// 重启脚本路径（已写入并 chmod +x）。
         public let scriptURL: URL
         /// 需要解挂的挂载点，脚本执行时会自动解挂。

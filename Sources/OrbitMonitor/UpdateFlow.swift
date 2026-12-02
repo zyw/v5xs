@@ -120,7 +120,7 @@ public final class UpdateFlow: ObservableObject {
         do {
             try await downloader.download(from: download.url, expectedSize: download.size.map(Int64.init)) { [weak self] received, total in
                 Task { @MainActor [weak self] in
-                    guard let self, !self.isReadyToRestart else { return }
+                    guard let self, case .downloading = self.phase else { return }
                     self.phase = .downloading(received: received, total: total)
                 }
             }
@@ -131,13 +131,18 @@ public final class UpdateFlow: ObservableObject {
         }
         self.downloader = nil
 
-        // 3) 校验（大小 + SHA-256）
+        // 3) 校验（大小 + SHA-256）：在后台线程执行流式哈希，避免阻塞主线程。
         phase = .verifying
-        if let problem = UpdateVerification.verifyDownload(
-            fileAt: dmgURL,
-            expectedSize: download.size,
-            expectedSHA256: download.sha256
-        ) {
+        let expectedSize = download.size
+        let expectedSHA256 = download.sha256
+        let verifyProblem = await Task.detached(priority: .userInitiated) {
+            UpdateVerification.verifyDownload(
+                fileAt: dmgURL,
+                expectedSize: expectedSize,
+                expectedSHA256: expectedSHA256
+            )
+        }.value
+        if let problem = verifyProblem {
             try? FileManager.default.removeItem(at: dmgURL)
             switch problem {
             case .sizeMismatch(let expected, let actual):
@@ -149,17 +154,20 @@ public final class UpdateFlow: ObservableObject {
             }
         }
 
-        // 4) 挂载 → 校验包 → 复制 → 生成重启脚本
+        // 4) 挂载 → 校验包 → 复制 → 生成重启脚本：耗时磁盘与 hdiutil 操作放到后台。
         phase = .preparing
         let prepared: UpdateInstaller.Prepared
         do {
             let bundleID = Bundle(url: targetApp)?.bundleIdentifier ?? "local.v5xs.app"
-            prepared = try UpdateInstaller.prepare(
-                dmg: dmgURL,
-                targetApp: targetApp,
-                expectedBundleID: bundleID,
-                pid: Int32(ProcessInfo.processInfo.processIdentifier)
-            )
+            let pid = Int32(ProcessInfo.processInfo.processIdentifier)
+            prepared = try await Task.detached(priority: .userInitiated) {
+                try UpdateInstaller.prepare(
+                    dmg: dmgURL,
+                    targetApp: targetApp,
+                    expectedBundleID: bundleID,
+                    pid: pid
+                )
+            }.value
         } catch {
             return fail(.install(String(describing: error)))
         }

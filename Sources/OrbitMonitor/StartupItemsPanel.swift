@@ -64,8 +64,16 @@ enum StartupScanner {
         ("/Library/LaunchDaemons", .daemon)
     ]
 
+    private static let disabledFolderName = "LaunchAgents-Disabled"
+
     private static func scanPlistDirectory(_ dir: String, source: StartupItem.Source) -> [StartupItem] {
-        let path = NSString(string: dir).expandingTildeInPath
+        let basePath = NSString(string: dir).expandingTildeInPath
+        let disabledPath = (basePath as NSString).appendingPathComponent(disabledFolderName)
+        return readPlistDirectory(basePath, source: source, enabled: true)
+            + readPlistDirectory(disabledPath, source: source, enabled: false)
+    }
+
+    private static func readPlistDirectory(_ path: String, source: StartupItem.Source, enabled: Bool) -> [StartupItem] {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(atPath: path) else { return [] }
         return entries.compactMap { entry in
@@ -77,7 +85,6 @@ enum StartupScanner {
             let exec = programArgs.first ?? ""
             let bundleID = (plist["AssociatedBundleIdentifiers"] as? [String])?.first
                 ?? (plist["Label"] as? String)
-            let runAtLoad = plist["RunAtLoad"] as? Bool ?? false
             return StartupItem(
                 id: plistPath,
                 name: label,
@@ -85,7 +92,7 @@ enum StartupScanner {
                 path: plistPath,
                 bundleIdentifier: bundleID,
                 source: source,
-                enabled: runAtLoad,
+                enabled: enabled,
                 executablePath: exec
             )
         }
@@ -178,18 +185,26 @@ enum StartupScanner {
     private static func togglePlist(itemPath: String, enabled: Bool) -> Bool {
         let fm = FileManager.default
         let url = URL(fileURLWithPath: itemPath)
-        let dir = url.deletingLastPathComponent()
-        let disabledDir = dir.appendingPathComponent("LaunchAgents-Disabled", isDirectory: true)
+        let parent = url.deletingLastPathComponent()
+        let baseDir = parent.lastPathComponent == disabledFolderName
+            ? parent.deletingLastPathComponent()
+            : parent
+        let disabledDir = baseDir.appendingPathComponent(disabledFolderName, isDirectory: true)
         // 目标是移动到 Disabled 目录（禁用）或移回来（启用）
         do {
             if !enabled {
-                if !fm.fileExists(atPath: disabledDir.path) { try fm.createDirectory(at: disabledDir, withIntermediateDirectories: true) }
+                if parent == disabledDir { return true }
+                if !fm.fileExists(atPath: disabledDir.path) {
+                    try fm.createDirectory(at: disabledDir, withIntermediateDirectories: true)
+                }
                 let dest = disabledDir.appendingPathComponent(url.lastPathComponent)
                 if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
                 try fm.moveItem(at: url, to: dest)
             } else {
-                let dest = dir.appendingPathComponent(url.lastPathComponent)
-                let src = disabledDir.appendingPathComponent(url.lastPathComponent)
+                let dest = baseDir.appendingPathComponent(url.lastPathComponent)
+                let src = parent == disabledDir
+                    ? url
+                    : disabledDir.appendingPathComponent(url.lastPathComponent)
                 if fm.fileExists(atPath: src.path) {
                     if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
                     try fm.moveItem(at: src, to: dest)
@@ -252,7 +267,9 @@ private enum StartupCache {
 
     private static var fileURL: URL? {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        return support?.appendingPathComponent(fileName)
+        return support?
+            .appendingPathComponent("local.v5xs.app", isDirectory: true)
+            .appendingPathComponent(fileName)
     }
 
     static func load() -> [StartupItem]? {
@@ -265,6 +282,10 @@ private enum StartupCache {
 
     static func save(_ items: [StartupItem]) {
         guard let url = fileURL else { return }
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         let entry = StartupCacheEntry(savedAt: Date(), items: items.map(StartupEntry.init))
         if let data = try? JSONEncoder().encode(entry) {
             try? data.write(to: url, options: [.atomic])
@@ -316,7 +337,7 @@ private final class StartupModel: ObservableObject {
         let newEnabled = !item.enabled
         let ok = StartupScanner.setEnabled(item, enabled: newEnabled)
         if ok {
-            load()
+            refresh()
         } else {
             error = canToggle(item)
                 ? Strings.current(.startupCannotToggle, item.name)
@@ -558,17 +579,27 @@ struct StartupItemsPanel: View {
     }
 
     private func infoButton(_ item: StartupItem) -> some View {
-        Button {
+        let target = revealURL(for: item)
+        return Button {
             revealInFinder(item)
         } label: {
             Image(systemName: "info.circle").font(.system(size: 12)).foregroundStyle(UninstallStyle.faint)
         }
-        .buttonStyle(.plain).help(Strings.current(.revealInFinder))
+        .buttonStyle(.plain)
+        .disabled(target == nil)
+        .opacity(target == nil ? 0.35 : 1)
+        .help(Strings.current(.revealInFinder))
+    }
+
+    private func revealURL(for item: StartupItem) -> URL? {
+        if item.source == .loginItem { return item.appURL }
+        guard !item.path.isEmpty else { return nil }
+        return URL(fileURLWithPath: item.path)
     }
 
     private func revealInFinder(_ item: StartupItem) {
-        let url = NSURL(fileURLWithPath: item.path)
-        NSWorkspace.shared.activateFileViewerSelecting([url as URL])
+        guard let url = revealURL(for: item) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     private var footer: some View {

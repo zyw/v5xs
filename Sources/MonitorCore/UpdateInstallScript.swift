@@ -56,6 +56,7 @@ public enum UpdateInstallScript {
         lines.append("#    换成一个打不开的空壳。必须确认里面有可执行文件。")
         lines.append("if [ ! -d \"$STAGED\" ] || [ ! -x \"$STAGED/Contents/MacOS/v5xs\" ]; then")
         lines.append("  open \"$TARGET\"")
+        lines.append("  rm -f \"$0\" 2>/dev/null || true")
         lines.append("  exit 1")
         lines.append("fi")
         lines.append("")
@@ -63,6 +64,7 @@ public enum UpdateInstallScript {
         lines.append("rm -rf \"$BACKUP\"")
         lines.append("if [ -d \"$TARGET\" ] && ! mv \"$TARGET\" \"$BACKUP\"; then")
         lines.append("  open \"$TARGET\"")
+        lines.append("  rm -f \"$0\" 2>/dev/null || true")
         lines.append("  exit 1")
         lines.append("fi")
         lines.append("")
@@ -70,7 +72,9 @@ public enum UpdateInstallScript {
         lines.append("if mv \"$STAGED\" \"$TARGET\"; then")
         lines.append("  " + detach)
         lines.append("  rm -rf \"$BACKUP\"")
+        lines.append("  rmdir \"$(dirname \"$STAGED\")\" 2>/dev/null || true")
         lines.append("  open \"$TARGET\"")
+        lines.append("  rm -f \"$0\" 2>/dev/null || true")
         lines.append("  exit 0")
         lines.append("fi")
         lines.append("")
@@ -81,6 +85,7 @@ public enum UpdateInstallScript {
         lines.append("fi")
         lines.append(detach)
         lines.append("open \"$TARGET\"")
+        lines.append("rm -f \"$0\" 2>/dev/null || true")
         lines.append("exit 1")
         return lines.joined(separator: "\n") + "\n"
     }

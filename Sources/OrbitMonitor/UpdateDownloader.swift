@@ -22,9 +22,10 @@ public final class UpdateDownloader: NSObject, @unchecked Sendable {
 
     private var session: URLSession
     private let destination: URL
+    private let lock = NSLock()
     private var task: URLSessionDownloadTask?
-    /// 续传所需的临时文件；取消时保留，以便下次续传。
-    private var resumableData: Data?
+    private var isDownloading = false
+    private var isCancelled = false
     /// 一次性 continuation：同一时间只允许一个下载。
     private var continuation: CheckedContinuation<Void, Error>?
     private var progressHandler: ProgressHandler?
@@ -56,36 +57,67 @@ public final class UpdateDownloader: NSObject, @unchecked Sendable {
         onProgress: ProgressHandler? = nil
     ) async throws {
         // 同一实例不允许并发下载：UI 层也应保证这点，这里做兜底。
-        guard continuation == nil else { throw Failure.badStatus(409) }
-        progressHandler = onProgress
-        receivedBytes = 0
-        expectedTotal = expectedSize
+        let acquired = lock.withLock {
+            guard !isDownloading else { return false }
+            isDownloading = true
+            isCancelled = false
+            progressHandler = onProgress
+            receivedBytes = 0
+            expectedTotal = expectedSize
+            return true
+        }
+        guard acquired else { throw Failure.badStatus(409) }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            self.continuation = continuation
-            var request = URLRequest(url: url)
-            request.setValue("v5xs/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")",
-                             forHTTPHeaderField: "User-Agent")
-            let task = session.downloadTask(with: request)
-            self.task = task
-            task.resume()
+            let downloadTask: URLSessionDownloadTask? = lock.withLock {
+                if isCancelled {
+                    isDownloading = false
+                    progressHandler = nil
+                    return nil
+                }
+                self.continuation = continuation
+                var request = URLRequest(url: url)
+                request.setValue("v5xs/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")",
+                                 forHTTPHeaderField: "User-Agent")
+                let task = session.downloadTask(with: request)
+                self.task = task
+                return task
+            }
+            guard let downloadTask else {
+                continuation.resume(throwing: Failure.cancelled)
+                session.finishTasksAndInvalidate()
+                return
+            }
+            downloadTask.resume()
         }
     }
 
-    /// 取消下载。已下载的字节会被保留，供再次调用 `download` 时续传。
-    /// 刻意不在这里 `invalidateAndCancel`：那会丢掉续传数据。
+    /// 取消下载，并释放相关任务。
     public func cancel() {
-        task?.cancel()
-        task = nil
+        let activeTask = lock.withLock { () -> URLSessionDownloadTask? in
+            isCancelled = true
+            let current = task
+            task = nil
+            return current
+        }
+        activeTask?.cancel()
     }
 
-    // MARK: - 完成与续传
+    // MARK: - 完成与清理
 
     fileprivate func finish(_ result: Result<Void, Error>) {
-        guard let continuation else { return }
-        self.continuation = nil
-        self.task = nil
-        continuation.resume(with: result)
+        let pending = lock.withLock { () -> CheckedContinuation<Void, Error>? in
+            let current = self.continuation
+            self.continuation = nil
+            self.task = nil
+            self.progressHandler = nil
+            self.isDownloading = false
+            return current
+        }
+        guard let pending else { return }
+        pending.resume(with: result)
+        // 释放 delegate 对 self 的强引用，避免 URLSession 泄漏。
+        session.finishTasksAndInvalidate()
     }
 
     /// 把系统临时文件搬到我们的目标位置。
@@ -114,9 +146,12 @@ extension UpdateDownloader: URLSessionDownloadDelegate {
         totalBytesWritten: Int64,
         totalBytesExpectedToWrite: Int64
     ) {
-        receivedBytes = totalBytesWritten
-        let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : expectedTotal
-        progressHandler?(totalBytesWritten, total)
+        let (total, handler) = lock.withLock { () -> (Int64?, ProgressHandler?) in
+            receivedBytes = totalBytesWritten
+            let total = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : expectedTotal
+            return (total, progressHandler)
+        }
+        handler?(totalBytesWritten, total)
     }
 
     public func urlSession(

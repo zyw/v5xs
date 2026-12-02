@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MonitorCore
 import SwiftUI
 
@@ -14,10 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private var settingsWindow: NSWindow?
     /// 设置窗口当前显示的分区。菜单里的「检查更新」需要切到 .update。
-    private var settingsSection: SettingsSection = .general
+    private let settingsNavigation = SettingsNavigation()
     private var uninstallerWindow: NSWindow?
     private var previewWindow: NSWindow?
     private var animationTimer: Timer?
+    private var cancellables: Set<AnyCancellable> = []
+    private var accessibilityObserver: NSObjectProtocol?
     /// 自动更新的后台编排任务；退出前要取消。
     private var autoUpdateTask: Task<Void, Never>?
     private var animationFrame = 0
@@ -45,12 +48,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         store.start()
         startAutoUpdate()
-        let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateIcon() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        animationTimer = timer
         lastFrame = ProcessInfo.processInfo.systemUptime
+        store.$animationPaused
+            .dropFirst()
+            .sink { [weak self] paused in
+                self?.syncAnimationTimer(paused: paused)
+            }
+            .store(in: &cancellables)
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncAnimationTimer() }
+        }
+        syncAnimationTimer()
         if ProcessInfo.processInfo.arguments.contains("--preview-window") {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 430, height: 590),
@@ -83,6 +95,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         autoUpdateTask?.cancel()
         store.stop()
         animationTimer?.invalidate()
+        animationTimer = nil
+        cancellables.removeAll()
+        if let accessibilityObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(accessibilityObserver)
+            self.accessibilityObserver = nil
+        }
     }
 
     // Closing the uninstaller (or settings) window must not terminate the menu bar app.
@@ -145,10 +163,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
-    private func updateIcon() {
+    /// 按动画暂停状态与系统「减弱动态效果」同步定时器：暂停时彻底停表，避免空转唤醒。
+    private func syncAnimationTimer(paused: Bool? = nil) {
+        let isPaused = paused ?? store.animationPaused
+        let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if isPaused || reducedMotion {
+            animationTimer?.invalidate()
+            animationTimer = nil
+            updateIcon(paused: isPaused)
+            return
+        }
+        guard animationTimer == nil else { return }
+        lastFrame = ProcessInfo.processInfo.systemUptime
+        // AnimalPace 最快为 30fps（0.033s）；60Hz + 小容差即可保证帧间隔且降低唤醒开销。
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateIcon() }
+        }
+        timer.tolerance = 0.004
+        RunLoop.main.add(timer, forMode: .common)
+        animationTimer = timer
+    }
+
+    private func updateIcon(paused: Bool? = nil) {
         let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let now = ProcessInfo.processInfo.systemUptime
-        if store.animationPaused || reducedMotion {
+        if (paused ?? store.animationPaused) || reducedMotion {
             lastFrame = now
             animationFrame = 0
             // 暂停时显示 Logo 图标，而不是把动物冻在第 0 帧——
@@ -226,7 +265,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
-    @objc private func toggleAnimation() { store.animationPaused.toggle(); updateIcon() }
+    @objc private func toggleAnimation() {
+        store.animationPaused.toggle()
+        syncAnimationTimer(paused: store.animationPaused)
+    }
     @objc private func selectAnimal(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String, let animal = Animal(rawValue: name) else { return }
         store.animal = animal
@@ -251,7 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 打开设置窗口并切到指定分区。
     private func showSettings(section: SettingsSection) {
-        settingsSection = section
+        settingsNavigation.section = section
         openSettingsWindow()?.center()
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -281,10 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let controller = NSHostingController(
                 rootView: SettingsPanel(store: store, updates: updates,
                                         localization: localization, flow: updateFlow,
-                                        selection: Binding(
-                                            get: { [weak self] in self?.settingsSection ?? .general },
-                                            set: { [weak self] in self?.settingsSection = $0 }
-                                        ))
+                                        navigation: settingsNavigation)
                     .localized(localization)
             )
             controller.sizingOptions = [.preferredContentSize]
