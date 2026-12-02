@@ -101,3 +101,92 @@ if (hero && heroHeading && heroStage) {
   motionQuery.addEventListener?.("change", requestHeroUpdate);
   updateHero();
 }
+
+// Interactive Four-Theme Gallery
+const themesSection = document.querySelector(".themes-section");
+if (themesSection) {
+  const assetBase = themesSection.dataset.assetBase || "assets/";
+  const themeButtons = [...themesSection.querySelectorAll(".theme-pill")];
+  const viewButtons = [...themesSection.querySelectorAll(".view-tab")];
+  const stage = themesSection.querySelector(".theme-preview-stage");
+  const previewImg = themesSection.querySelector(".theme-preview-img");
+  const caption = themesSection.querySelector(".theme-preview-caption");
+  const isEnglish = document.documentElement.lang.toLowerCase().startsWith("en");
+
+  let activeTheme = "forest";
+  let activeView = "monitor";
+
+  const renderThemePreview = () => {
+    const themeBtn = themeButtons.find((btn) => btn.dataset.theme === activeTheme);
+    const viewBtn = viewButtons.find((btn) => btn.dataset.view === activeView);
+    const themeLabel = themeBtn ? themeBtn.textContent.trim() : activeTheme;
+    const viewLabel = viewBtn ? viewBtn.textContent.trim() : activeView;
+
+    if (stage) {
+      stage.dataset.themeStage = activeTheme;
+      stage.dataset.viewStage = activeView;
+    }
+    if (previewImg) {
+      previewImg.src = `${assetBase}${activeView}-${activeTheme}.png`;
+      previewImg.alt = `v5xs ${viewLabel} — ${themeLabel}`;
+    }
+    if (caption) {
+      caption.textContent = isEnglish
+        ? `Previewing: ${viewLabel} · ${themeLabel}`
+        : `当前预览：${viewLabel} · ${themeLabel}`;
+    }
+  };
+
+  themeButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      activeTheme = button.dataset.theme;
+      themeButtons.forEach((item) => {
+        const selected = item === button;
+        item.classList.toggle("is-active", selected);
+        item.setAttribute("aria-pressed", String(selected));
+      });
+      renderThemePreview();
+    });
+  });
+
+  viewButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      activeView = button.dataset.view;
+      viewButtons.forEach((item) => {
+        const selected = item === button;
+        item.classList.toggle("is-active", selected);
+        item.setAttribute("aria-pressed", String(selected));
+      });
+      renderThemePreview();
+    });
+  });
+}
+
+// Promo Video Switcher (24s / 60s)
+const videoSection = document.querySelector(".video-section");
+if (videoSection) {
+  const assetBase = videoSection.dataset.assetBase || "assets/";
+  const videoTabs = [...videoSection.querySelectorAll(".video-tab")];
+  const videoEl = videoSection.querySelector(".promo-video");
+  const sourceEl = videoEl?.querySelector("source");
+
+  videoTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const targetFile = tab.dataset.video;
+      if (!targetFile || !videoEl || !sourceEl) return;
+
+      videoTabs.forEach((item) => {
+        const selected = item === tab;
+        item.classList.toggle("is-active", selected);
+        item.setAttribute("aria-pressed", String(selected));
+      });
+
+      const wasPlaying = !videoEl.paused;
+      sourceEl.setAttribute("src", `${assetBase}${targetFile}`);
+      videoEl.load();
+      if (wasPlaying) {
+        videoEl.play().catch(() => {});
+      }
+    });
+  });
+}

@@ -2,44 +2,84 @@
 
 # v5xs
 
-在 macOS 菜单栏养一只「跑得越快越忙」的小动物，随时查看 CPU、GPU、内存、磁盘、网络与温度的实时状态；顺带清理不再需要的应用和开机自启项。
+在 macOS 菜单栏养一只「跑得越快越忙」的小动物，随时查看 CPU、GPU、内存、磁盘、网络、温度与音量隐私的实时状态；顺带深度清理不再需要的应用和开机自启项。
 
-v5xs 是一款用 SwiftUI + AppKit 编写的 macOS 菜单栏系统监控工具。菜单栏只保留一只动物剪影：系统越忙它跑得越快，低负载时依然连贯。左键打开悬浮监控面板，右键即可更换形象或进入设置。
+v5xs 是一款用 **SwiftUI + AppKit** 编写的原生 macOS 菜单栏系统监控工具。菜单栏只保留一只动物剪影：系统越忙它跑得越快，低负载时依然连贯。左键打开悬浮监控面板，右键即可更换形象、切换主题或进入设置。
 
 <p align="center">
-  <img src="images/monitor.png" width="360" alt="v5xs 监控面板截图" />
+  <img src="promo/v5xs-promo-cover.png" width="100%" alt="v5xs v0.2.0 宣传总览图" />
+</p>
+
+<p align="center">
+  🎬 <strong>宣传视频</strong>：
+  <a href="promo/v5xs-promo-24s.mp4">24s 精华宣传片</a> ·
+  <a href="promo/v5xs-promo-60s.mp4">60s 完整功能介绍</a>
 </p>
 
 ## ✨ 特性
 
-- **动态菜单栏动物**：CPU 越忙跑得越快；14 种形象（猫、兔、狗、马、恐龙、青蛙、鸡、鸭、鱼，以及短跑手、闪电、龙、熊猫、老虎）。暂停动画时显示 Logo 图标。
-- **实时系统监控**：CPU 占用与核心拓扑、GPU 活跃度、内存、磁盘读写、网络上传/下载曲线、温度与热状态。
-- **外设电量**：鼠标 / 键盘蓝牙电池，以及 Mac 本机电池，圆形指示器展示。
-- **高占用进程**：按内存 / CPU 排序，支持终止、强制退出（需再次确认）。
-- **软件卸载**：点按面板顶部评分卡片进入独立窗口，按名称 / 占用体积 / 最近使用 / 安装时间排序，批量选择应用并逐项核对关联文件后移入废纸篓。
+- **21 种动态菜单栏动物**：CPU 越忙跑得越快；内置 21 种形象（猫、兔、短跑手、闪电、龙、熊猫、老虎、猎豹、狼、鹿、松鼠、袋鼠、燕子、游泳、狗、马、恐龙、青蛙、鸡、鸭、鱼）。暂停动画时显示 Logo 图标，动画定时器按需启停。
+- **实时系统监控**：CPU 占用与核心拓扑、GPU 活跃度与温度（`GPU xx°C · 芯片名`）、对齐「活动监视器」的内存统计与压力状态（压力正常 / 偏高 / 紧张 + 压缩内存）、磁盘空间健康扣分与读写速率、网络上传/下载曲线、热状态。
+- **媒体与隐私融合卡**：直接调节默认输出设备音量与一键静音，支持快捷跳转系统「声音」设置；基于 CoreAudio 进程对象 API，与「摄像头」「麦克风」并列显示「声音输出」占用状态及当前播放音频的应用名称。
+- **外设电量**：准确区分 Mac 本机「充电中 / 电源已连接 / 使用电池」状态，并与已连接蓝牙鼠标 / 键盘电量同屏环形展示。
+- **高占用进程 Top 10**：按内存 / CPU 排序展示前 10 项高占用进程；内置系统核心进程防误杀守卫；「终止」优先向 GUI 应用发送标准退出事件，「强制退出」需二次确认并采用两阶段宽限退出。
+- **软件深度卸载**：点按面板顶部「应用管理」进入独立窗口，按名称 / 占用体积 / 最近使用 / 安装时间排序，跨 `~/Library`、下划线 Bundle ID、`Vendor/Product`、`~/.*`、XDG 目录及 `/var/folders/.../T/` 扫描残余，`Group Containers` 默认按需勾选，内置高风险目录黑名单并在移除代理前自动执行 `launchctl bootout`。
 - **启动项管理**：按来源分组列出登录项、LaunchAgent 与 LaunchDaemon，一键启用 / 禁用。
+- **四套主题外观**：内置**深林绿（深色）**、**午夜蓝（深色）**、**晨雾白（浅色）**、**暖纸白（浅色）**四套主题，统一监控面板、卸载窗口、启动项与设置页配色，搭配全局 `4pt` 无轨道悬停超细滚动条。
 - **应用列表缓存**：扫描结果缓存到本地，缓存时长可在设置中调整（默认 30 天）。
-- **自动更新**：可自行下载、校验、替换并重启；也可只提醒、由你决定何时安装。清单带 Ed25519 签名。
+- **自动更新**：后台线程执行下载、校验、替换并重启；也可只提醒、由你决定何时安装。支持在设置页直接阅读排版后的 Markdown 更新说明，清单带 Ed25519 签名。
 - **可调刷新频率**：0.5 / 1 / 2 / 5 秒四档，改动立即生效。
 - **三语界面**：简体中文、繁體中文、English，可在设置中即时切换。
 
 ## 📸 界面预览
 
-| 🖥️ 监控面板 | 🗑️ 软件卸载 | ⚙️ 启动项 |
-| --- | --- | --- |
-| <img src="images/monitor.png" width="300" alt="监控面板" /> | <img src="images/uninstall.png" width="300" alt="软件卸载" /> | <img src="images/start-item.png" width="300" alt="启动项" /> |
-| 实时系统状态总览 | 按需选择并核对关联文件后移入废纸篓 | 按来源分组管理开机自启项 |
+| 🖥️ 监控面板（深林绿） | 🗑️ 软件卸载（深林绿） | ⚙️ 启动项（深林绿） | ⚙️ 设置与主题 |
+| --- | --- | --- | --- |
+| <img src="images/monitor4.png" width="220" alt="监控面板" /> | <img src="images/uninstall1.png" width="240" alt="软件卸载" /> | <img src="images/start-item4.png" width="240" alt="启动项" /> | <img src="images/setting1.png" width="220" alt="设置与主题" /> |
+| 实时监控、音量与隐私融合卡、Top 10 进程 | 跨目录残余扫描与逐项核对清理 | 按来源分组管理登录项与后台代理 | 21 种动物、四套主题、监测与多语言设置 |
 
-> 更多界面的静态展示与可点击原型见 [docs/uninstall-design.md](docs/uninstall-design.md) 与 [docs/uninstall-prototype.html](docs/uninstall-prototype.html)（原型使用演示数据，不会移动文件）。
+### 🎨 四套主题外观
+
+| 深林绿（深色） | 午夜蓝（深色） | 晨雾白（浅色） | 暖纸白（浅色） |
+| --- | --- | --- | --- |
+| <img src="images/monitor4.png" width="210" alt="深林绿主题监控面板" /> | <img src="images/monitor3.png" width="210" alt="午夜蓝主题监控面板" /> | <img src="images/monitor2.png" width="210" alt="晨雾白主题监控面板" /> | <img src="images/monitor.png" width="210" alt="暖纸白主题监控面板" /> |
+
+<details>
+<summary>📂 展开查看更多主题截图（软件卸载 / 启动项）与宣传物料</summary>
+
+#### 软件卸载（四套主题）
+
+| 深林绿（深色） | 午夜蓝（深色） | 晨雾白（浅色） | 暖纸白（浅色） |
+| --- | --- | --- | --- |
+| <img src="images/uninstall1.png" width="210" alt="软件卸载 深林绿" /> | <img src="images/uninstall2.png" width="210" alt="软件卸载 午夜蓝" /> | <img src="images/uninstall3.png" width="210" alt="软件卸载 晨雾白" /> | <img src="images/uninstall4.png" width="210" alt="软件卸载 暖纸白" /> |
+
+#### 启动项管理（四套主题）
+
+| 深林绿（深色） | 午夜蓝（深色） | 晨雾白（浅色） | 暖纸白（浅色） |
+| --- | --- | --- | --- |
+| <img src="images/start-item4.png" width="210" alt="启动项 深林绿" /> | <img src="images/start-item3.png" width="210" alt="启动项 午夜蓝" /> | <img src="images/start-item2.png" width="210" alt="启动项 晨雾白" /> | <img src="images/start-item1.png" width="210" alt="启动项 暖纸白" /> |
+
+#### 宣传海报与视频
+
+| 横版封面（4:3） | 竖版封面（3:4） |
+| --- | --- |
+| <img src="promo/v5xs-cover-4x3.png" width="360" alt="v5xs 横版宣传封面" /> | <img src="promo/v5xs-cover-3x4.png" width="270" alt="v5xs 竖版宣传封面" /> |
+
+- 🎬 [24s 精华宣传片](promo/v5xs-promo-24s.mp4)
+- 🎬 [60s 完整功能介绍](promo/v5xs-promo-60s.mp4)
+
+</details>
+
+> 更多早期设计稿与可点击原型见 [docs/uninstall-design.md](docs/uninstall-design.md) 与 [docs/uninstall-prototype.html](docs/uninstall-prototype.html)（原型使用演示数据，不会移动文件）。
 
 ## 🚀 安装
 
 ### 直接运行（推荐）
 
-从 [Releases](../../releases) 下载最新版 DMG（如 `v5xs-0.1.5-macOS-26.4-arm64.dmg`），将 v5xs 拖入“应用程序”文件夹即可。
+从 [Releases](../../releases) 下载最新版 DMG（如 `v5xs-0.2.0-macOS-26.4-arm64.dmg`），将 v5xs 拖入“应用程序”文件夹即可。
 
 > 首次打开可能被 Gatekeeper 拦截（当前为 ad-hoc 签名），在「系统设置 → 隐私与安全性」中允许即可。
-> 装好 0.1.5 后，后续版本可以通过应用内自动更新升级。
+> 已安装 `0.1.x` 或 `0.2.0` 后，后续版本可以通过应用内自动更新升级。
 
 ### 从源码构建
 
@@ -74,14 +114,15 @@ bash scripts/build-dmg.sh
 bash scripts/build-website.sh
 ```
 
-产物为可直接部署的 `website/dist/`（含中英文两页与资源）与压缩包 `dist/v5xs-website-<version>.zip`；脚本会自检页面引用的资源是否都存在。
+产物为可直接部署的 `website/dist/`（含中英文两页与全部图片/视频资源）与压缩包 `dist/v5xs-website-<version>.zip`；脚本会自检页面引用的资源是否都存在。
 
 ## 🖱️ 使用
 
 - **左键点击菜单栏动物**：打开 / 关闭监控面板。
-- **右键点击菜单栏动物**：切换动物形象、暂停动画、设置登录启动、进入设置或退出。
-- **点按面板顶部评分卡片**：打开软件卸载窗口。
+- **右键点击菜单栏动物**：切换动物形象、切换四套主题外观、暂停动画、设置登录启动、检查更新、进入设置或退出。
+- **点按面板顶部「应用管理」按钮（评分卡片右侧）**：打开软件卸载窗口。
 - 卸载窗口顶部可切换 **卸载 / 启动项** 两个标签页。
+- **媒体与隐私卡片**：拖动滑块调节默认输出音量，点击喇叭图标一键静音，点击右侧齿轮跳转系统「声音」设置（悬停可查看当前输出设备名称）；下方同步展示摄像头、麦克风与声音输出占用应用。
 - **右键菜单 → 检查更新…**：打开设置并跳到「更新」分区，同时立即检查一次；发现新版本时菜单项会直接显示版本号。
 - **右键菜单 → 设置…**：打开设置窗口（总是停在「通用」页）。设置页左侧导航分为 通用 / 监测 / 更新 / 语言 / 关于。
 
@@ -89,11 +130,13 @@ bash scripts/build-website.sh
 
 - CPU 使用率、内存、磁盘、网络、本机电量与进程均来自实时系统数据。
 - CPU 核数与性能 / 能效核拓扑来自 `ProcessInfo` / `sysctl`；GPU 核数与活跃度来自 System Profiler / `IOAccelerator`。
-- CPU / GPU 温度通过已验证的 `Mac14,2` SMC 键读取；其他机型或读取失败时显示 “—” 并继续展示系统热状态。
-- 顶部状态评分由热状态、CPU 使用率与内存占用**估算**，不代表硬件诊断结果。
-- 软件卸载：最近使用来自 Spotlight（不可读时显示“未知”），大小为扫描估算；关联文件会扫描当前用户 `~/Library` 下与 Bundle ID 匹配的路径，共享文件与归属不明的路径不自动选中；确认后调用系统废纸篓。应用列表带缓存（默认 30 天，可在设置中调整）。
+- CPU / GPU 温度通过已验证的 `Mac14,2` SMC 键读取，并在温度卡底部展示 `GPU xx°C · 芯片名`；其他机型或读取失败时显示 “—” 并继续展示系统热状态。
+- 内存占用采用 `(internal - purgeable) + wired + compressor` 口径对齐系统「活动监视器」，并展示内存压力等级与压缩内存大小。
+- 顶部状态评分由热状态、CPU 使用率、内存占用与磁盘已用比例（> 85% 时扣分）**估算**，不代表硬件诊断结果；电池状态准确区分「充电中」「电源已连接」与「使用电池」。
+- 声音输出占用通过 CoreAudio 进程对象 API 实时检测当前播放音频的进程，并与摄像头 / 麦克风状态并列展示。
+- 软件卸载：最近使用来自 Spotlight（不可读时显示“未知”），大小为扫描估算；关联文件会匹配当前用户 `~/Library`、下划线 Bundle ID、`Vendor/Product` 嵌套目录、`~/.*`、XDG（`~/.config`、`~/.cache`、`~/.local`）及 `/var/folders/.../T/`，自动过滤符号链接与 `~/.ssh` / `~/.git` / `~/.zshrc` 等高风险路径，`Group Containers` 与归属不明的共享文件默认不自动勾选；移除 `~/Library/LaunchAgents/*.plist` 前先执行 `launchctl bootout`，确认后移入系统废纸篓。应用列表带缓存（默认 30 天，可在设置中调整）。
 - 启动项：登录项、LaunchAgent / LaunchDaemon 按来源分组展示。用户级代理可直接开关；系统级代理与守护进程需管理员权限；第三方登录项建议在“系统设置 → 通用 → 登录项”中管理。
-- 进程身份通过 `libproc` / `sysctl` 读取完整路径与启动时间确认，因此对非 GUI 进程（java、各类 Helper、守护进程）同样可用；终止前会二次校验，防止 PID 复用误杀。权限不足时会提示具体原因。**沙盒分发不能使用这些跨应用终止操作**。
+- 高占用进程 Top 10 通过 `libproc` / `sysctl` 读取完整路径与启动时间确认身份，对非 GUI 进程同样可用；内置系统核心进程守卫（阻止误杀 `kernel_task`、`launchd`、`WindowServer`、`Dock`、`Finder`、自身及跨用户进程）。「终止」对 GUI 应用优先发送标准退出事件且不自动升级强杀；「强制退出」在二次确认后先给予 `0.8s` `SIGTERM` 宽限期，再二次校验路径与启动时间防 PID 复用误杀。**沙盒分发不能使用这些跨应用终止操作**。
 
 ## 🔄 自动更新
 
@@ -102,16 +145,16 @@ v5xs 可以自己下载新版、校验、替换并重启，也可以只提醒、
 
 1. 启动后若距上次检查超过 24 小时，会在后台静默检查一次；也可在右键菜单或设置页手动触发。
 2. 客户端用 `URLSession` 拉取 `Info.plist` 中 `V5XSUpdateFeedURL` 指向的 `update.json`——即每个正式版作为 **GitHub Releases 附件**发布的固定名清单（`releases/latest/download/update.json` 始终指向最新版；可用环境变量 `V5XS_UPDATE_FEED` 覆盖，便于本地联调）。
-3. 清单包含版本号、构建号、最低系统版本、发行说明、各架构安装包的 URL / 大小 / SHA-256，以及 **Ed25519 签名**。
+3. 清单包含版本号、构建号、最低系统版本、Markdown 发行说明、各架构安装包的 URL / 大小 / SHA-256，以及 **Ed25519 签名**。
 4. 比对 `CFBundleVersion`（相等时再比语义版本号）；有新版时先验签，通过才允许安装。
-5. 点「下载更新」后：下载 → SHA-256 校验 → 挂载 DMG → 校验 BundleID → 复制到同卷暂存区；自动重启关闭时在版本旁点「更新并重启」，开启时则直接退出 App → 独立脚本原子替换（失败自动回滚）→ 重新启动。
+5. 点「下载更新」后在后台线程执行：下载 → SHA-256 校验 → 挂载 DMG → 校验 BundleID → 复制到同卷暂存区；自动重启关闭时在版本旁点「更新并重启」，开启时则直接退出 App → 独立脚本原子替换（失败自动回滚）→ 重新启动。
 
 更新页有三个递进开关：自动检查（默认开）、自动下载（默认关）、自动重启安装（默认关）。
 
 发布侧用 `scripts/make-update-manifest.sh`（默认按发布 tag 生成不可变的 DMG 下载地址，并自动签名）生成清单，可配合 [.github/workflows/publish-update-feed.yml](.github/workflows/publish-update-feed.yml) 把 `update.json` 自动上传为 Release 附件。发版前需在仓库配置签名 secret，见 [docs/update-signing.md](docs/update-signing.md)；发布流程见 [docs/update-publish.md](docs/update-publish.md)；各方案对比与选型理由见 [docs/update-research.md](docs/update-research.md)。
 
 <p align="center">
-  <img src="images/update-section.png" width="420" alt="设置页的更新分区" />
+  <img src="website/assets/update-settings.png" width="420" alt="设置页的更新分区" />
 </p>
 
 **安全模型**：当前为 ad-hoc 签名，无法做真正的代码签名验证。自动更新的信任根是**内嵌在 App 里的 Ed25519 公钥**——清单必须带对应私钥签出的签名才会被接受。这样做的原因：清单里的 SHA-256 与清单本身来自同一个 HTTPS 响应，若清单源被劫持，两者可一起替换，单纯校验和毫无意义。
@@ -130,9 +173,10 @@ v5xs 可以自己下载新版、校验、替换并重启，也可以只提醒、
 | 编译器 | Swift 6 / macOS SDK |
 
 > 温度读取针对 `Mac14,2` SMC 键验证；其他机型或缺失数据时相关指标显示 “—”，其余功能不受影响（详见“数据与限制”）。
+
 ## 🧰 技术栈
 
-- Swift 6 · SwiftUI · AppKit · Charts
+- Swift 6 · SwiftUI · AppKit · Charts · CoreAudio
 - Swift Package Manager（`Package.swift`）
 - 采样：CPU / GPU / 网络按设置中的刷新频率采样（默认 1 秒，可调 0.5 / 1 / 2 / 5 秒）；温度与其余指标较慢；数据保留有界历史。
 - 国际化：运行时字符串表 + SwiftUI 环境注入，切换语言无需重启。
@@ -157,4 +201,3 @@ v5xs 可以自己下载新版、校验、替换并重启，也可以只提醒、
     <img src="https://api.star-history.com/svg?repos=zyw/v5xs&type=Date" alt="v5xs Star History" width="80%">
   </a>
 </p>
-

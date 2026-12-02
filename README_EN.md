@@ -2,44 +2,84 @@
 
 # v5xs
 
-Keep a lively little animal in your macOS menu bar — it runs faster the busier your system gets — while you keep an eye on CPU, GPU, memory, disk, network and temperature, and clean up apps and startup items you no longer need.
+Keep a lively little animal in your macOS menu bar — it runs faster the busier your system gets — while you monitor CPU, GPU, memory, disk, network, temperature, and audio/privacy activity in real time, and deeply clean up unwanted apps and startup items.
 
-v5xs is a macOS menu-bar system monitor written in **SwiftUI + AppKit**. It shows a single animal silhouette in the menu bar: the busier the system, the faster it runs, staying smooth even at low load. Left-click opens the floating monitor panel; right-click swaps the character or opens Settings.
+v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. It shows a single animal silhouette in the menu bar: the busier the system, the faster it runs, staying smooth even at low load. Left-click opens the floating monitor panel; right-click swaps the character, switches themes, or opens Settings.
 
 <p align="center">
-  <img src="images/monitor.png" width="360" alt="v5xs monitor panel" />
+  <img src="promo/v5xs-promo-cover.png" width="100%" alt="v5xs v0.2.0 promotional overview" />
+</p>
+
+<p align="center">
+  🎬 <strong>Promo Videos</strong>:
+  <a href="promo/v5xs-promo-24s.mp4">24s Highlight Reel</a> ·
+  <a href="promo/v5xs-promo-60s.mp4">60s Full Walkthrough</a>
 </p>
 
 ## ✨ Features
 
-- **Animated menu bar animal**: runs at your CPU's pace; 14 characters (cat, rabbit, dog, horse, dinosaur, frog, chicken, duck, fish, plus sprinter, bolt, dragon, panda and tiger). A logo icon shows while animation is paused.
-- **Real-time system monitoring**: CPU usage & core topology, GPU activity, memory, disk read/write, network up/down graph, temperature & thermal state.
-- **Peripheral battery**: mouse / keyboard Bluetooth battery, plus Mac battery, shown as circular indicators.
-- **High-usage processes**: sort by memory / CPU, terminate or force-quit (with confirmation).
-- **App uninstaller**: tap the score card at the top of the panel to open a dedicated window; sort by name / size / last-used / install date, batch-select apps, review related files, then move them to Trash.
-- **Startup items manager**: lists login items, LaunchAgents & LaunchDaemons grouped by source, with one-click enable / disable.
-- **App list caching**: scan results are cached locally; the cache duration is adjustable in Settings (default 30 days).
-- **Automatic updates**: downloads, verifies, replaces and relaunches by itself — or just notifies you and lets you decide when to install. Manifests are Ed25519-signed.
-- **Configurable refresh rate**: 0.5 / 1 / 2 / 5 seconds, applied immediately.
-- **Three languages**: Simplified Chinese, Traditional Chinese and English, switchable in Settings without a restart.
+- **21 Animated Menu Bar Animals**: runs at your CPU's pace; choose from 21 characters (Cat, Rabbit, Sprinter, Bolt, Dragon, Panda, Tiger, Cheetah, Wolf, Deer, Squirrel, Kangaroo, Swallow, Swimmer, Dog, Horse, Dinosaur, Frog, Chicken, Duck, and Fish). A logo icon shows while animation is paused, with on-demand animation timers.
+- **Real-Time System Monitoring**: CPU usage & core topology, GPU activity & temperature (`GPU xx°C · Chip`), Activity Monitor–aligned memory & pressure (`Normal` / `Elevated` / `High` + compressed memory), disk usage health scoring & read/write throughput, network up/down chart, and thermal state.
+- **Compact Media & Privacy Card**: adjust default output device volume, mute/unmute with one click, and jump straight to macOS Sound Settings; uses the CoreAudio process object API alongside Camera and Microphone indicators to show which app is actively playing audio.
+- **Peripheral Battery**: accurately distinguishes Mac battery states (`Charging` / `Connected to Power` / `On Battery`), displayed in circular rings alongside connected Bluetooth mice and keyboards.
+- **Top 10 High-Usage Processes**: scrollable top 10 list sorted by memory or CPU; protected process guard prevents terminating core macOS/session processes; **Terminate** sends a standard quit event to GUI apps first, while **Force Quit** asks for confirmation and uses a two-stage grace period.
+- **Deep App Uninstaller**: click **App Manager** at the top of the panel to open a dedicated window; sort by name / size / last-used / install date; scans remnants across `~/Library`, underscore bundle IDs, `Vendor/Product` subfolders, `~/.*`, XDG directories, and `/var/folders/.../T/`; keeps `Group Containers` opt-in, filters symlinks & high-risk dotfiles, and runs `launchctl bootout` before trashing `LaunchAgents`.
+- **Startup Items Manager**: lists login items, LaunchAgents & LaunchDaemons grouped by source, with one-click enable / disable.
+- **Four Built-in Themes**: **Forest (Dark)**, **Midnight (Dark)**, **Mist (Light)**, and **Warm Paper (Light)** applied consistently across all windows, paired with a global `4pt` trackless hover-only overlay scrollbar.
+- **App List Caching**: scan results are cached locally; the cache duration is adjustable in Settings (default 30 days).
+- **Automatic Updates**: downloads, verifies, replaces and relaunches on background threads — or just notifies you and lets you decide when to install. Supports rendered Markdown release notes and Ed25519-signed manifests.
+- **Configurable Refresh Rate**: 0.5 / 1 / 2 / 5 seconds, applied immediately.
+- **Three Languages**: Simplified Chinese, Traditional Chinese and English, switchable in Settings without a restart.
 
 ## 📸 Screenshots
 
-| 🖥️ Monitor | 🗑️ Uninstaller | ⚙️ Startup Items |
-| --- | --- | --- |
-| <img src="images/monitor.png" width="300" alt="Monitor panel" /> | <img src="images/uninstall.png" width="300" alt="Uninstaller" /> | <img src="images/start-item.png" width="300" alt="Startup items" /> |
-| Real-time system overview | Batch-select and review related files before moving to Trash | Grouped management of startup items |
+| 🖥️ Monitor (Forest) | 🗑️ Uninstaller (Forest) | ⚙️ Startup Items (Forest) | ⚙️ Settings & Themes |
+| --- | --- | --- | --- |
+| <img src="images/monitor4.png" width="220" alt="Monitor panel" /> | <img src="images/uninstall1.png" width="240" alt="Uninstaller" /> | <img src="images/start-item4.png" width="240" alt="Startup items" /> | <img src="images/setting1.png" width="220" alt="Settings & Themes" /> |
+| Live metrics, volume & privacy card, Top 10 processes | Multi-path remnant scan & per-item review | Grouped login items & background agents | 21 animals, 4 themes, monitoring & language settings |
 
-> More static screens and a clickable prototype for the uninstaller are in [docs/uninstall-design.md](docs/uninstall-design.md) and [docs/uninstall-prototype.html](docs/uninstall-prototype.html) (the prototype uses demo data and never moves files).
+### 🎨 Four Themes
+
+| Forest (Dark) | Midnight (Dark) | Mist (Light) | Warm Paper (Light) |
+| --- | --- | --- | --- |
+| <img src="images/monitor4.png" width="210" alt="Monitor panel in Forest Dark theme" /> | <img src="images/monitor3.png" width="210" alt="Monitor panel in Midnight Dark theme" /> | <img src="images/monitor2.png" width="210" alt="Monitor panel in Mist Light theme" /> | <img src="images/monitor.png" width="210" alt="Monitor panel in Warm Paper Light theme" /> |
+
+<details>
+<summary>📂 Expand to view more theme screenshots (Uninstaller / Startup Items) & promo assets</summary>
+
+#### App Uninstaller (Four Themes)
+
+| Forest (Dark) | Midnight (Dark) | Mist (Light) | Warm Paper (Light) |
+| --- | --- | --- | --- |
+| <img src="images/uninstall1.png" width="210" alt="Uninstaller Forest Dark" /> | <img src="images/uninstall2.png" width="210" alt="Uninstaller Midnight Dark" /> | <img src="images/uninstall3.png" width="210" alt="Uninstaller Mist Light" /> | <img src="images/uninstall4.png" width="210" alt="Uninstaller Warm Paper Light" /> |
+
+#### Startup Items Manager (Four Themes)
+
+| Forest (Dark) | Midnight (Dark) | Mist (Light) | Warm Paper (Light) |
+| --- | --- | --- | --- |
+| <img src="images/start-item4.png" width="210" alt="Startup Items Forest Dark" /> | <img src="images/start-item3.png" width="210" alt="Startup Items Midnight Dark" /> | <img src="images/start-item2.png" width="210" alt="Startup Items Mist Light" /> | <img src="images/start-item1.png" width="210" alt="Startup Items Warm Paper Light" /> |
+
+#### Promo Covers & Videos
+
+| Landscape Cover (4:3) | Portrait Cover (3:4) |
+| --- | --- |
+| <img src="promo/v5xs-cover-4x3.png" width="360" alt="v5xs 4:3 promo cover" /> | <img src="promo/v5xs-cover-3x4.png" width="270" alt="v5xs 3:4 promo cover" /> |
+
+- 🎬 [24s Highlight Reel](promo/v5xs-promo-24s.mp4)
+- 🎬 [60s Full Walkthrough](promo/v5xs-promo-60s.mp4)
+
+</details>
+
+> Earlier design docs and a clickable prototype for the uninstaller are in [docs/uninstall-design.md](docs/uninstall-design.md) and [docs/uninstall-prototype.html](docs/uninstall-prototype.html) (the prototype uses demo data and never moves files).
 
 ## 🚀 Installation
 
 ### Run directly (recommended)
 
-Download the latest DMG from [Releases](../../releases) (e.g. `v5xs-0.1.5-macOS-26.4-arm64.dmg`) and drag v5xs into the “Applications” folder.
+Download the latest DMG from [Releases](../../releases) (e.g. `v5xs-0.2.0-macOS-26.4-arm64.dmg`) and drag v5xs into the “Applications” folder.
 
 > Gatekeeper may block the first launch (the build is ad-hoc signed); allow it under System Settings → Privacy & Security.
-> Once 0.1.5 is installed, later versions can update themselves from within the app.
+> Once `0.1.x` or `0.2.0` is installed, later versions can update themselves from within the app.
 
 ### Build from source
 
@@ -74,14 +114,15 @@ Package the static website:
 bash scripts/build-website.sh
 ```
 
-This produces a deployable `website/dist/` (both language pages plus assets) and `dist/v5xs-website-<version>.zip`. The script verifies that every referenced asset exists.
+This produces a deployable `website/dist/` (both language pages plus all image and video assets) and `dist/v5xs-website-<version>.zip`. The script verifies that every referenced asset exists.
 
 ## 🖱️ Usage
 
 - **Left-click the menu bar animal**: open / close the monitor panel.
-- **Right-click the menu bar animal**: switch character, pause animation, enable launch at login, open Settings, or quit.
-- **Click the score card at the top of the panel**: open the software uninstaller window.
+- **Right-click the menu bar animal**: switch character, switch among the 4 themes, pause animation, enable launch at login, check for updates, open Settings, or quit.
+- **Click “App Manager” at the top of the panel**: open the software uninstaller window.
 - The uninstaller window has two tabs at the top: **Uninstall / Startup Items**.
+- **Media & Privacy card**: drag the slider to adjust default output volume, click the speaker icon to mute/unmute, or click the gear icon to open macOS Sound Settings (hover to see the active output device name); below it, live indicators show Camera, Microphone, and Audio Output usage.
 - **Right-click menu → Check for Updates…**: opens Settings on the “Updates” section and checks immediately; the item shows the version number once an update is found.
 - **Right-click menu → Settings…**: opens Settings, always on the “General” page. A sidebar splits it into General / Monitoring / Updates / Language / About.
 
@@ -89,11 +130,13 @@ This produces a deployable `website/dist/` (both language pages plus assets) and
 
 - CPU usage, memory, disk, network, Mac battery and processes come from live system data.
 - CPU core counts and P/E-core topology are read from `ProcessInfo` / `sysctl`; GPU core count and activity come from System Profiler / `IOAccelerator`.
-- CPU / GPU temperatures are read from SMC keys verified on a `Mac14,2` (MacBook Air M2). On other models or when unavailable they show “—” while thermal state continues to work.
-- The top score is an **estimate** based on thermal state, CPU and memory usage — not a hardware diagnostic.
-- Uninstaller: last-used comes from Spotlight (shows “unknown” when unavailable); sizes are scanned estimates. Related files are matched against the current user's `~/Library` by bundle ID; shared files and files of unclear ownership are not auto-selected. Confirmed files are moved to the system Trash. The app list is cached locally (default 30 days, adjustable in Settings).
+- CPU / GPU temperatures are read from SMC keys verified on a `Mac14,2` (MacBook Air M2), displaying `GPU xx°C · Chip` at the bottom of the Thermal card. On other models or when unavailable they show “—” while thermal state continues to work.
+- Memory calculation uses `(internal - purgeable) + wired + compressor` to align with Activity Monitor, displaying memory pressure (`Normal` / `Elevated` / `High`) and compressed memory.
+- The top score is an **estimate** based on thermal state, CPU, memory usage, and disk utilization (> 85% applies a penalty) — not a hardware diagnostic. Battery status distinguishes `Charging`, `Connected to Power`, and `On Battery`.
+- Audio output detection uses the CoreAudio process object API to identify apps currently playing audio alongside Camera and Microphone indicators.
+- Uninstaller: last-used comes from Spotlight (shows “unknown” when unavailable); sizes are scanned estimates. Related files are matched across the current user's `~/Library`, underscore bundle IDs, `Vendor/Product` subfolders, `~/.*`, XDG directories (`~/.config`, `~/.cache`, `~/.local`), and `/var/folders/.../T/`; symlinks and high-risk paths (`~/.ssh`, `~/.git`, `~/.zshrc`, etc.) are filtered out; `Group Containers` and files of unclear ownership are unchecked by default; `~/Library/LaunchAgents/*.plist` files are unloaded with `launchctl bootout` before moving to Trash. The app list is cached locally (default 30 days, adjustable in Settings).
 - Startup items: login items, LaunchAgents & LaunchDaemons are shown grouped by source. User-level agents can be toggled directly; system agents & daemons require admin privileges; third-party login items are best managed in “System Settings → General → Login Items”.
-- Process identity is resolved through `libproc` / `sysctl` (full path plus start time), so non-GUI processes — java, helpers, daemons — work too; identity is re-checked before signalling to avoid killing a recycled PID. Insufficient permissions produce a specific explanation. **Sandbox distribution cannot use these cross-app termination operations**.
+- Top 10 processes resolve full path and start time via `libproc` / `sysctl`, so non-GUI processes — java, helpers, daemons — work too; a protected process guard blocks terminating core system processes (`kernel_task`, `launchd`, `WindowServer`, `Dock`, `Finder`, self, and other-user processes). **Terminate** sends a standard quit event to GUI apps without escalating to `SIGKILL`; **Force Quit** prompts for confirmation, allows a `0.8s` `SIGTERM` grace period, and re-verifies path and start time to avoid killing a recycled PID. **Sandbox distribution cannot use these cross-app termination operations**.
 
 ## 🔄 Automatic Updates
 
@@ -102,16 +145,16 @@ v5xs can download, verify, replace and relaunch itself — or simply notify you 
 
 1. On launch it checks in the background if the last check is older than 24 hours; you can also trigger it from the right-click menu or Settings.
 2. The client fetches the `update.json` manifest from `V5XSUpdateFeedURL` in `Info.plist` via `URLSession` — a fixed-name file published as a **GitHub Release asset** (`releases/latest/download/update.json` always points at the newest; override with `V5XS_UPDATE_FEED` for local testing).
-3. The manifest carries the version, build number, minimum system version, release notes, per-architecture download URL / size / SHA-256, and an **Ed25519 signature**.
+3. The manifest carries the version, build number, minimum system version, Markdown release notes, per-architecture download URL / size / SHA-256, and an **Ed25519 signature**.
 4. The client compares `CFBundleVersion` (falling back to semantic version when equal); a newer build is accepted only after the signature verifies.
-5. "Download Update" runs: download → SHA-256 check → mount DMG → verify bundle ID → copy into a staging dir on the same volume. If automatic restart is off, click "Update and Restart" beside the version; otherwise the app quits immediately, the script swaps the bundle atomically (rolling back on failure), and the app relaunches.
+5. "Download Update" runs on background threads: download → SHA-256 check → mount DMG → verify bundle ID → copy into a staging dir on the same volume. If automatic restart is off, click "Update and Restart" beside the version; otherwise the app quits immediately, the script swaps the bundle atomically (rolling back on failure), and the app relaunches.
 
 Three progressive toggles in the Updates page: auto-check (on), auto-download (off), auto-install (off).
 
 Publishing uses `scripts/make-update-manifest.sh`, which signs the manifest by default and pairs with [.github/workflows/publish-update-feed.yml](.github/workflows/publish-update-feed.yml) to upload `update.json` as a release asset. A signing secret must be configured in the repository first — see [docs/update-signing.md](docs/update-signing.md); release flow in [docs/update-publish.md](docs/update-publish.md); design comparison in [docs/update-research.md](docs/update-research.md).
 
 <p align="center">
-  <img src="images/update-section.png" width="420" alt="Updates section in Settings" />
+  <img src="website/assets/update-settings.png" width="420" alt="Updates section in Settings" />
 </p>
 
 **Security model**: the build is ad-hoc signed, so code-signature verification can't establish identity. The trust root for updates is the **Ed25519 public key compiled into the app** — a manifest is only accepted if it carries a signature made with the matching private key. This matters because the SHA-256 inside a manifest comes from the same HTTPS response as the manifest itself: if the feed is hijacked, both can be swapped together and checksums prove nothing.
@@ -133,7 +176,7 @@ Hard checks before installing (any failure aborts): manifest signature → packa
 
 ## 🧰 Tech Stack
 
-- Swift 6 · SwiftUI · AppKit · Charts
+- Swift 6 · SwiftUI · AppKit · Charts · CoreAudio
 - Swift Package Manager (`Package.swift`)
 - Sampling: CPU / GPU / network use the configurable refresh rate (default 1s; 0.5 / 1 / 2 / 5s); temperature and other metrics less frequently; bounded in-memory history.
 - Localization: runtime string table injected through the SwiftUI environment; switching language needs no restart.

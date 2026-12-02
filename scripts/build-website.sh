@@ -30,6 +30,7 @@ mkdir -p "$site_out/en" "$site_out/assets" "$project_dir/dist"
 cp "$site_src/index.html" "$site_src/style.css" "$site_src/script.js" "$site_out/"
 cp "$site_src/en/index.html" "$site_out/en/index.html"
 cp "$site_src"/assets/*.png "$site_out/assets/"
+cp "$site_src"/assets/*.mp4 "$site_out/assets/"
 
 # 自检：HTML 里引用的站内资源必须真实存在，避免上线后 404。
 # 关键点：相对引用要按「页面自身所在目录」解析，而不是一律按站点根拼路径
@@ -47,7 +48,7 @@ for page in index.html en/index.html; do
       echo "  缺失引用: $page -> $ref" >&2
       missing=1
     fi
-  done < <(grep -ho 'src="[^"]*"\|href="[^"]*"' "$site_out/$page" | sed 's/^[a-z]*="//; s/"$//' | sort -u)
+  done < <(grep -ho 'src="[^"]*"\|href="[^"]*"\|poster="[^"]*"' "$site_out/$page" | sed 's/^[a-z]*="//; s/"$//' | sort -u)
 done
 if [[ "$missing" -ne 0 ]]; then
   echo "错误: 静态站点存在缺失引用，已中止。" >&2
