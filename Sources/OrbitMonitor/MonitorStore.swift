@@ -54,6 +54,7 @@ enum ProcessSort: String, CaseIterable, Sendable {
 final class MonitorStore: ObservableObject {
     @Published var cpu: Double?
     @Published var memoryUsed: UInt64?
+    @Published var memoryCompressed: UInt64?
     @Published var diskAvailable: Int64?
     @Published var diskTotal: Int64?
     @Published var diskRead: Double?
@@ -108,16 +109,23 @@ final class MonitorStore: ObservableObject {
     @Published var autoInstallUpdates: Bool {
         didSet { UserDefaults.standard.set(autoInstallUpdates, forKey: "autoInstallUpdates") }
     }
-    /// 摄像头 / 麦克风占用状态（用于面板里的「隐私」条）。
+    /// 摄像头 / 麦克风 / 声音输出状态（用于面板里的「媒体与隐私」卡片）。
     @Published var micInUse = false
     @Published var micProcess: String?
     @Published var camInUse = false
     @Published var camProcess: String?
+    @Published var audioOutInUse = false
+    @Published var audioOutProcess: String?
+    @Published var audioVolume: Double = 0
+    @Published var audioMuted: Bool = false
+    @Published var audioDeviceName: String?
+    @Published var audioAvailable: Bool = false
 
     let machine = MachineDetails()
     private let sampler = SystemSampler()
     private let bluetoothMonitor = BluetoothBatteryMonitor()
     private let privacyMonitor = PrivacyMonitor()
+    private let audioMonitor = AudioMonitor()
     private var reportedPeripherals: [PeripheralBattery] = []
     private var blePeripherals: [PeripheralBattery] = []
     private var timer: Timer?
@@ -126,6 +134,8 @@ final class MonitorStore: ObservableObject {
     private static let themeKey = "appTheme"
     private let pathMonitor = NWPathMonitor()
     private var lastSlowSample: Date?
+    private var lastAudioInteraction: Date?
+    private var lastNonZeroAudioVolume: Double = 0.24
     private var smoothedCPU: Double?
 
     var pace: AnimalPace {
@@ -153,10 +163,15 @@ final class MonitorStore: ObservableObject {
     }
 
     var healthScore: Int? {
-        HealthScore.value(
+        let diskUsedFraction: Double? = {
+            guard let total = diskTotal, let available = diskAvailable, total > 0 else { return nil }
+            return min(1, max(0, 1 - Double(available) / Double(total)))
+        }()
+        return HealthScore.value(
             cpu: smoothedCPU,
             memoryFraction: memoryUsed.map { Double($0) / Double(max(machine.memoryBytes, 1)) },
-            thermal: thermalLevel
+            thermal: thermalLevel,
+            diskUsedFraction: diskUsedFraction
         )
     }
 
@@ -199,6 +214,8 @@ final class MonitorStore: ObservableObject {
             self.micProcess = status.micProcess
             self.camInUse = status.camInUse
             self.camProcess = status.camProcess
+            self.audioOutInUse = status.audioOutInUse
+            self.audioOutProcess = status.audioOutProcess
         }
         refreshPrivacy()
         sample()
@@ -289,13 +306,27 @@ final class MonitorStore: ObservableObject {
             diskRead = nil
             diskWrite = nil
         }
+        if lastAudioInteraction.map({ now.timeIntervalSince($0) >= 0.45 }) ?? true {
+            let audio = audioMonitor.snapshot()
+            if audio.volume > 0 { lastNonZeroAudioVolume = audio.volume }
+            audioVolume = audio.volume
+            audioMuted = audio.isMuted
+            audioDeviceName = audio.deviceName
+            audioAvailable = audio.available
+        }
         if let lastSlowSample, now.timeIntervalSince(lastSlowSample) < 15 { return }
         lastSlowSample = now
         refreshPrivacy()
         let temperatures = SystemSampler.temperatures()
         cpuTemperature = temperatures.cpu
         gpuTemperature = temperatures.gpu
-        memoryUsed = SystemSampler.memoryUsedBytes()
+        if let mem = SystemSampler.memorySnapshot() {
+            memoryUsed = mem.usedBytes
+            memoryCompressed = mem.compressedBytes
+        } else {
+            memoryUsed = nil
+            memoryCompressed = nil
+        }
         if let disk = SystemSampler.diskSpace() {
             diskAvailable = disk.available
             diskTotal = disk.total
@@ -326,6 +357,34 @@ final class MonitorStore: ObservableObject {
         var byName = Dictionary(uniqueKeysWithValues: reportedPeripherals.map { ($0.name, $0) })
         for battery in blePeripherals { byName[battery.name] = battery }
         peripherals = byName.values.sorted { $0.name < $1.name }
+    }
+
+    func setAudioVolume(_ value: Double) {
+        let clamped = min(1, max(0, value))
+        lastAudioInteraction = Date()
+        audioVolume = clamped
+        if clamped > 0 {
+            lastNonZeroAudioVolume = clamped
+            audioMuted = false
+        }
+        audioMonitor.setVolume(clamped)
+    }
+
+    func toggleAudioMute() {
+        lastAudioInteraction = Date()
+        if audioMuted || audioVolume <= 0.001 {
+            audioMuted = false
+            if audioVolume <= 0.001 {
+                let target = lastNonZeroAudioVolume > 0.01 ? lastNonZeroAudioVolume : 0.24
+                audioVolume = target
+                audioMonitor.setVolume(target)
+            }
+            audioMonitor.setMuted(false)
+        } else {
+            if audioVolume > 0 { lastNonZeroAudioVolume = audioVolume }
+            audioMuted = true
+            audioMonitor.setMuted(true)
+        }
     }
 
     func refreshProcesses(sortBy: ProcessSort? = nil) {

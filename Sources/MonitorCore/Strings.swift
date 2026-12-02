@@ -62,6 +62,8 @@ public enum StringKey: String, CaseIterable, Sendable {
     case runningBadge, relatedFilesBrief, quitAndMoveToTrash, openSystemLoginItems
     case startupFilterAll, startupDetailTitle, startupPathLabel, startupExecLabel, launchAtLoginHint
     case protectedProcessBlocked
+    case gpuTempFormat, memoryPressureNormal, memoryPressureElevated, memoryPressureHigh, memoryCompressedSummary
+    case audioOutput, audioMuted, audioMuteTooltip, audioSettingsTooltip, audioUnknownDevice
 }
 
 public enum Strings {
@@ -428,6 +430,16 @@ public enum Strings {
         .startupPathLabel: "配置文件",
         .startupExecLabel: "执行路径",
         .launchAtLoginHint: "登录 macOS 时自动在菜单栏启动 v5xs。",
+        .gpuTempFormat: "GPU %@",
+        .memoryPressureNormal: "压力正常",
+        .memoryPressureElevated: "压力偏高",
+        .memoryPressureHigh: "压力紧张",
+        .memoryCompressedSummary: "压缩 %@ · %d%%",
+        .audioOutput: "声音输出",
+        .audioMuted: "已静音",
+        .audioMuteTooltip: "静音 / 取消静音",
+        .audioSettingsTooltip: "打开声音设置（%@）",
+        .audioUnknownDevice: "默认输出",
     ]
 
     static let hant: [StringKey: String] = [
@@ -773,6 +785,16 @@ public enum Strings {
         .startupPathLabel: "設定檔",
         .startupExecLabel: "執行路徑",
         .launchAtLoginHint: "登入 macOS 時自動在選單列啟動 v5xs。",
+        .gpuTempFormat: "GPU %@",
+        .memoryPressureNormal: "壓力正常",
+        .memoryPressureElevated: "壓力偏高",
+        .memoryPressureHigh: "壓力緊張",
+        .memoryCompressedSummary: "壓縮 %@ · %d%%",
+        .audioOutput: "聲音輸出",
+        .audioMuted: "已靜音",
+        .audioMuteTooltip: "靜音 / 取消靜音",
+        .audioSettingsTooltip: "開啟聲音設定（%@）",
+        .audioUnknownDevice: "預設輸出",
     ]
 
     static let en: [StringKey: String] = [
@@ -1118,5 +1140,15 @@ public enum Strings {
         .startupPathLabel: "Plist Path",
         .startupExecLabel: "Executable",
         .launchAtLoginHint: "Automatically start v5xs in the menu bar at login.",
+        .gpuTempFormat: "GPU %@",
+        .memoryPressureNormal: "Normal",
+        .memoryPressureElevated: "Elevated",
+        .memoryPressureHigh: "High",
+        .memoryCompressedSummary: "Compressed %@ · %d%%",
+        .audioOutput: "Audio Out",
+        .audioMuted: "Muted",
+        .audioMuteTooltip: "Mute / Unmute",
+        .audioSettingsTooltip: "Sound Settings (%@)",
+        .audioUnknownDevice: "Default Output",
     ]
 }

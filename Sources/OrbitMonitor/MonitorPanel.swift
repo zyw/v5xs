@@ -13,7 +13,6 @@ struct MonitorPanel: View {
     let onOpenUpdateSettings: () -> Void
     let onOpenUninstaller: () -> Void
     @State private var headerHovering = false
-    @State private var hoveringProcessList = false
     private var chartPoints: [NetworkPoint] {
         let start = Date().addingTimeInterval(-60)
         return store.networkHistory.filter { $0.time >= start }
@@ -43,7 +42,7 @@ struct MonitorPanel: View {
                 thermalCard
             }
             batteryCard
-            privacyStrip
+            mediaPrivacyCard
             processCard
             HStack(spacing: 6) {
                 Button(loc.t(.settings), action: onOpenSettings)
@@ -211,17 +210,46 @@ struct MonitorPanel: View {
         min(Double(store.memoryUsed ?? 0) / Double(max(store.machine.memoryBytes, 1)), 1)
     }
 
+    private var memoryPressureText: String {
+        if memoryFraction >= 0.90 { return loc.t(.memoryPressureHigh) }
+        if memoryFraction >= 0.75 { return loc.t(.memoryPressureElevated) }
+        return loc.t(.memoryPressureNormal)
+    }
+
     private var memoryCard: some View {
-        MetricCard(title: loc.t(.memory), accessory: "") {
+        let percent = Int((memoryFraction * 100).rounded())
+        let compressedText = ByteCountFormatter.string(
+            fromByteCount: Int64(store.memoryCompressed ?? 0),
+            countStyle: .memory
+        )
+        let totalText = ByteCountFormatter.string(
+            fromByteCount: Int64(store.machine.memoryBytes),
+            countStyle: .memory
+        )
+        return MetricCard(
+            title: loc.t(.memory),
+            accessory: store.memoryUsed == nil ? "" : memoryPressureText,
+            accessoryColor: usageColor(fraction: memoryFraction, normal: p.accent)
+        ) {
             Text(store.memoryUsed.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .memory) } ?? "—")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
             ProgressView(value: memoryFraction)
                 .tint(usageColor(fraction: memoryFraction, normal: p.accent))
                 .controlSize(.mini)
-            Text(loc.t(.totalLabel,
-                        ByteCountFormatter.string(fromByteCount: Int64(store.machine.memoryBytes), countStyle: .memory)))
-                .font(.system(size: 9))
-                .foregroundStyle(p.muted)
+            HStack(spacing: 4) {
+                Text(store.memoryCompressed != nil
+                     ? loc.t(.memoryCompressedSummary, compressedText, percent)
+                     : loc.t(.totalLabel, totalText))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 2)
+                if store.memoryCompressed != nil {
+                    Text(loc.t(.totalLabel, totalText))
+                        .lineLimit(1)
+                }
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(p.muted)
         }
     }
 
@@ -331,7 +359,7 @@ struct MonitorPanel: View {
                 .frame(height: 30)
                 .accessibilityLabel(loc.t(.cpuTempRatioA11y))
                 .accessibilityValue(temperature(store.cpuTemperature))
-            Text(loc.t(.footerFormat, loc.t(.gpu, temperature(store.gpuTemperature)),
+            Text(loc.t(.footerFormat, loc.t(.gpuTempFormat, temperature(store.gpuTemperature)),
                         store.chipName ?? loc.t(.notAvailable)))
                 .font(.system(size: 9))
                 .foregroundStyle(p.muted)
@@ -342,50 +370,123 @@ struct MonitorPanel: View {
         .panel()
     }
 
-    /// 隐私条：摄像头 / 麦克风占用状态，夹在「电量」与「高占用进程」之间。
-    private var privacyStrip: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "hand.raised.fill")
-                .font(.system(size: 14))
-                .foregroundStyle(p.accent)
-                .frame(width: 30, height: 30)
-                .background(p.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Circle().fill(store.camInUse ? p.blue : p.ringTrack).frame(width: 7, height: 7)
-                    Text(loc.t(.privacyCamera))
+    /// 方向 B 媒体与隐私融合卡：上方音量滑块/静音/声音设置入口，下方摄像头/麦克风/声音输出三态监控。
+    private var mediaPrivacyCard: some View {
+        let displayedVolume = store.audioMuted ? 0 : store.audioVolume
+        let audioOutActive = store.audioOutInUse && !store.audioMuted
+        let audioOutText: String = {
+            if store.audioMuted { return loc.t(.audioMuted) }
+            if store.audioOutInUse { return store.audioOutProcess ?? loc.t(.otherProcess) }
+            return loc.t(.privacyIdle)
+        }()
+        return VStack(spacing: 8) {
+            HStack(spacing: 9) {
+                Button {
+                    store.toggleAudioMute()
+                } label: {
+                    Image(systemName: speakerSymbol(volume: store.audioVolume, muted: store.audioMuted))
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(store.camInUse ? p.blue : p.muted)
+                        .foregroundStyle((store.audioMuted || store.audioVolume <= 0.001) ? p.danger : p.ink)
+                        .frame(width: 24, height: 22)
+                        .background(p.badgeBg, in: RoundedRectangle(cornerRadius: 6))
                 }
-                Text(store.camInUse ? (store.camProcess ?? loc.t(.privacyInUseByOther)) : loc.t(.privacyIdle))
-                    .font(.system(size: 9))
-                    .foregroundStyle(store.camInUse ? p.ink : p.muted)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Rectangle().fill(p.line).frame(width: 1, height: 30)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Circle().fill(store.micInUse ? p.amber : p.ringTrack).frame(width: 7, height: 7)
-                    Text(loc.t(.privacyMicrophone))
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(store.micInUse ? p.amber : p.muted)
+                .buttonStyle(.plain)
+                .disabled(!store.audioAvailable)
+                .help(loc.t(.audioMuteTooltip))
+
+                VolumeSlider(
+                    value: displayedVolume,
+                    enabled: store.audioAvailable,
+                    fillColor: p.accent,
+                    trackColor: p.ringTrack
+                ) { newValue in
+                    store.setAudioVolume(newValue)
                 }
-                Text(store.micInUse ? (store.micProcess ?? loc.t(.privacyInUseByOther)) : loc.t(.privacyIdle))
-                    .font(.system(size: 9))
-                    .foregroundStyle(store.micInUse ? p.ink : p.muted)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+
+                Text("\(Int((displayedVolume * 100).rounded()))%")
+                    .font(.system(size: 11, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(p.muted)
+                    .frame(width: 34, alignment: .trailing)
+
+                Button {
+                    AudioMonitor.openSoundSettings()
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(p.muted)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(loc.t(.audioSettingsTooltip, store.audioDeviceName ?? loc.t(.audioUnknownDevice)))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(store.audioAvailable ? 1 : 0.45)
+
+            Divider().overlay(p.line)
+
+            HStack(spacing: 8) {
+                privacySensorCell(
+                    title: loc.t(.privacyCamera),
+                    subtitle: store.camInUse ? (store.camProcess ?? loc.t(.privacyInUseByOther)) : loc.t(.privacyIdle),
+                    active: store.camInUse,
+                    activeColor: p.blue
+                )
+                Rectangle().fill(p.line).frame(width: 1, height: 26)
+                privacySensorCell(
+                    title: loc.t(.privacyMicrophone),
+                    subtitle: store.micInUse ? (store.micProcess ?? loc.t(.privacyInUseByOther)) : loc.t(.privacyIdle),
+                    active: store.micInUse,
+                    activeColor: p.amber
+                )
+                Rectangle().fill(p.line).frame(width: 1, height: 26)
+                privacySensorCell(
+                    title: loc.t(.audioOutput),
+                    subtitle: audioOutText,
+                    active: audioOutActive || store.audioMuted,
+                    activeColor: store.audioMuted ? p.danger : p.accent
+                )
+            }
         }
-        .padding(11)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 9)
         .background(p.card, in: RoundedRectangle(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
                 .strokeBorder(theme.isDark ? .clear : p.line.opacity(0.6), lineWidth: 1)
         )
+    }
+
+    private func privacySensorCell(
+        title: String,
+        subtitle: String,
+        active: Bool,
+        activeColor: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(active ? activeColor : p.ringTrack)
+                    .frame(width: 6.5, height: 6.5)
+                Text(title)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(active ? activeColor : p.muted)
+                    .lineLimit(1)
+            }
+            Text(subtitle)
+                .font(.system(size: 9))
+                .foregroundStyle(active ? p.ink : p.muted)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func speakerSymbol(volume: Double, muted: Bool) -> String {
+        if muted || volume <= 0.001 { return "speaker.slash.fill" }
+        if volume < 0.34 { return "speaker.wave.1.fill" }
+        if volume < 0.67 { return "speaker.wave.2.fill" }
+        return "speaker.wave.3.fill"
     }
 
     private var batteryCard: some View {
@@ -476,18 +577,14 @@ struct MonitorPanel: View {
                     .foregroundStyle(p.dim)
                     .padding(.horizontal, 5)
             } else {
-                ScrollView(.vertical) {
+                ThinScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 3) {
                         ForEach(store.processes) { process in
                             ProcessRow(process: process) { store.refreshProcesses() }
                         }
                     }
                 }
-                .scrollIndicators(hoveringProcessList ? .visible : .hidden)
                 .frame(height: 122)
-                .onHover { inside in
-                    hoveringProcessList = inside
-                }
             }
         }
         .panel()
@@ -537,9 +634,52 @@ struct MonitorPanel: View {
     }
 }
 
+private struct VolumeSlider: View {
+    let value: Double
+    let enabled: Bool
+    let fillColor: Color
+    let trackColor: Color
+    let onChange: (Double) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            let clamped = min(1, max(0, value))
+            let thumbSize: CGFloat = 15
+            let usableWidth = max(width - thumbSize, 1)
+            let fillWidth = max(thumbSize * 0.5, clamped * usableWidth + thumbSize * 0.5)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(trackColor)
+                    .frame(height: 7)
+                Capsule()
+                    .fill(fillColor)
+                    .frame(width: clamped <= 0.001 ? 0 : fillWidth, height: 7)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: thumbSize, height: thumbSize)
+                    .shadow(color: Color.black.opacity(0.22), radius: 2, y: 1)
+                    .offset(x: clamped * usableWidth)
+            }
+            .frame(height: geo.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        guard enabled else { return }
+                        let raw = (gesture.location.x - thumbSize / 2) / usableWidth
+                        onChange(min(1, max(0, raw)))
+                    }
+            )
+        }
+        .frame(height: 18)
+    }
+}
+
 private struct MetricCard<Content: View>: View {
     let title: String
     let accessory: String
+    var accessoryColor: Color? = nil
     var symbol: String? = nil
     @ViewBuilder let content: Content
     @Environment(\.appTheme) private var theme
@@ -557,7 +697,7 @@ private struct MetricCard<Content: View>: View {
                 Spacer(minLength: 1)
                 Text(accessory)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(p.accent)
+                    .foregroundStyle(accessoryColor ?? p.accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }

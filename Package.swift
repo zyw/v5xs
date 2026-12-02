@@ -15,7 +15,7 @@ let package = Package(
         .executableTarget(
             name: "OrbitMonitor",
             dependencies: ["MonitorCore"],
-            linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreBluetooth")]
+            linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreBluetooth"), .linkedFramework("CoreAudio"), .linkedFramework("AudioToolbox")]
         ),
         .testTarget(name: "MonitorCoreTests", dependencies: ["MonitorCore"])
     ]

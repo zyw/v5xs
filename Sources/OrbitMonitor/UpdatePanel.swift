@@ -76,7 +76,7 @@ struct UpdateSection: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("\(loc.t(.updateNotesTitle)) · v\(notes.version)")
                         .font(.headline)
-                    ScrollView {
+                    ThinScrollView {
                         ReleaseNotesBody(markdown: notes.text)
                     }
                     HStack {
@@ -290,7 +290,7 @@ private struct ReleaseNotesBody: View {
         case .number(let ordinal, let depth):
             listRow("\(ordinal).", content: block.content, depth: depth)
         case .code:
-            ScrollView(.horizontal) {
+            ThinScrollView(.horizontal) {
                 Text(block.content)
                     .font(.system(.body, design: .monospaced))
                     .textSelection(.enabled)

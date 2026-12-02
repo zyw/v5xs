@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>v5xs 监控面板优化方案 · 三方向交互原型</title>
+<style>
+  :root {
+    --page-bg: #ebe6dd;
+    --page-ink: #241e19;
+    --page-muted: #6c6157;
+    --page-border: rgba(42, 35, 31, 0.12);
+
+    /* Warm Light tokens (matching AppTheme.warmLight) */
+    --bg: #f4f0e9;
+    --card: #fefcf9;
+    --card-elevated: #f9f5ef;
+    --line: #dfd8cd;
+    --ink: #2a241f;
+    --muted: #6b6055;
+    --dim: #756a60;
+    --faint: #887c71;
+    --accent: #c3552d;
+    --accent-soft: rgba(195, 85, 45, 0.14);
+    --accent-on: #fefcf9;
+    --blue: #376fac;
+    --blue-soft: rgba(55, 111, 172, 0.14);
+    --amber: #be7413;
+    --amber-soft: rgba(190, 116, 19, 0.14);
+    --danger: #c83633;
+    --badge-bg: rgba(0, 0, 0, 0.06);
+    --badge-fg: #38302a;
+    --ring-track: rgba(0, 0, 0, 0.09);
+    --row-hover: rgba(0, 0, 0, 0.04);
+    --pill-bg: #e9e3da;
+    --pill-active: #fffdfa;
+    --slider-fill: #007aff;
+    --slider-track: rgba(0, 0, 0, 0.12);
+    --thumb-scroll: rgba(42, 36, 31, 0.28);
+    --shadow: 0 18px 48px rgba(42, 35, 29, 0.14), 0 2px 8px rgba(42, 35, 29, 0.06);
+  }
+
+  body.dark {
+    --page-bg: #121816;
+    --page-ink: #edf4ee;
+    --page-muted: #98aa9e;
+    --page-border: rgba(255, 255, 255, 0.1);
+
+    /* Forest Dark tokens (matching AppTheme.forestDark) */
+    --bg: #1e2925;
+    --card: #2a3730;
+    --card-elevated: #324138;
+    --line: #384a3e;
+    --ink: #edf4ee;
+    --muted: #a9bcaed9;
+    --dim: #94a39b;
+    --faint: #809486;
+    --accent: #8ed8b3;
+    --accent-soft: rgba(142, 216, 179, 0.15);
+    --accent-on: #14351f;
+    --blue: #85bfeb;
+    --blue-soft: rgba(133, 191, 235, 0.15);
+    --amber: #f5c785;
+    --amber-soft: rgba(245, 199, 133, 0.15);
+    --danger: #ed7d73;
+    --badge-bg: rgba(255, 255, 255, 0.08);
+    --badge-fg: rgba(255, 255, 255, 0.84);
+    --ring-track: rgba(255, 255, 255, 0.12);
+    --row-hover: rgba(255, 255, 255, 0.07);
+    --pill-bg: #202d27;
+    --pill-active: #364b3f;
+    --slider-fill: #8ed8b3;
+    --slider-track: rgba(255, 255, 255, 0.14);
+    --thumb-scroll: rgba(255, 255, 255, 0.30);
+    --shadow: 0 22px 54px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 24px 48px;
+    background: var(--page-bg);
+    color: var(--page-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .toolbar {
+    max-width: 1400px;
+    margin: 0 auto 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 18px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+  }
+  .toolbar-title h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .toolbar-title p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .toolbar-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    background: var(--pill-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .seg button.active {
+    background: var(--pill-active);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .board {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 430px);
+    justify-content: center;
+    gap: 26px;
+    align-items: start;
+  }
+  @media (max-width: 1380px) {
+    .board { grid-template-columns: repeat(auto-fit, 430px); }
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .dir-meta {
+    padding: 0 4px;
+  }
+  .dir-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .dir-meta h2 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+  .dir-meta p {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  /* Exact 430px v5xs Popover */
+  .popover {
+    width: 430px;
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 9px;
+    border: 1px solid var(--line);
+  }
+  .card.header-card {
+    padding: 11px;
+    border-radius: 13px;
+  }
+
+  .row { display: flex; align-items: center; }
+  .between { justify-content: space-between; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+  /* Header */
+  .score-wrap { display: flex; align-items: baseline; gap: 7px; }
+  .sun-icon { font-size: 20px; color: var(--accent); line-height: 1; }
+  .score-num {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .score-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .score-note {
+    font-size: 9.5px;
+    color: var(--amber);
+    background: var(--amber-soft);
+    padding: 2px 6px;
+    border-radius: 999px;
+    font-weight: 600;
+    margin-left: 2px;
+  }
+  .app-mgr-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .badge {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--badge-fg);
+    background: var(--badge-bg);
+    padding: 3px 6px;
+    border-radius: 5px;
+  }
+  .badge.warn {
+    color: var(--amber);
+    background: var(--amber-soft);
+  }
+  .badge.live {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  /* Metric Cards */
+  .m-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+  .m-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .m-acc { font-size: 9.5px; font-weight: 600; color: var(--accent); }
+  .m-val {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .m-val.sm { font-size: 19px; }
+  .m-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 9px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .spark { width: 100%; height: 22px; display: block; margin-top: 3px; }
+  .spark-tall { width: 100%; height: 28px; display: block; margin-top: 3px; }
+
+  .bar-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--ring-track);
+    overflow: hidden;
+    margin: 7px 0 4px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .bar-fill.amber { background: var(--amber); }
+  .bar-fill.blue { background: var(--blue); }
+
+  /* Fix Highlight Tag */
+  .fix-tag {
+    display: inline-block;
+    font-size: 8.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+
+  /* Battery Card */
+  .bat-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 5px;
+    border-top: 1px solid var(--line);
+    margin-top: 5px;
+  }
+  .rings { display: flex; align-items: center; gap: 14px; padding-left: 12px; border-left: 1px solid var(--line); }
+  .ring-item { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .ring-svg { width: 34px; height: 34px; }
+  .ring-label { font-size: 9px; color: var(--muted); }
+
+  /* Sound Control Strip (matching user's uploaded reference + v5xs polish) */
+  .sound-card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sound-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .mute-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    border: 0;
+    background: var(--badge-bg);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .mute-btn:hover { background: var(--accent-soft); color: var(--accent); }
+  .mute-btn.muted { color: var(--danger); background: rgba(200, 54, 51, 0.12); }
+
+  .slider-wrap {
+    position: relative;
+    flex: 1;
+    height: 22px;
+    display: flex;
+    align-items: center;
+  }
+  .vol-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 9px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--slider-fill) 0%,
+      var(--slider-fill) var(--val, 24%),
+      var(--slider-track) var(--val, 24%),
+      var(--slider-track) 100%
+    );
+    outline: none;
+    cursor: pointer;
+    margin: 0;
+  }
+  .vol-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 0.5px solid rgba(0, 0, 0, 0.14);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+    cursor: grab;
+    transition: transform 0.12s ease;
+  }
+  .vol-range:active::-webkit-slider-thumb { transform: scale(1.08); cursor: grabbing; }
+  .vol-pct {
+    min-width: 34px;
+    text-align: right;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .gear-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .gear-btn:hover { background: var(--row-hover); color: var(--ink); }
+
+  .sound-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+  .dev-pills {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .dev-pill {
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .dev-pill.active {
+    background: var(--accent-soft);
+    border-color: transparent;
+    color: var(--accent);
+  }
+
+  /* Privacy / Media Strip */
+  .privacy-card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 10px 11px;
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hand-box {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .priv-cols {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .priv-cols.three {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .priv-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 8px;
+    border-left: 1px solid var(--line);
+  }
+  .priv-item:first-child { border-left: 0; padding-left: 0; }
+  .priv-title {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: var(--ring-track);
+    flex-shrink: 0;
+  }
+  .dot.cam { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+  .dot.mic { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+  .dot.audio { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .priv-sub {
+    font-size: 9px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .priv-sub.active { color: var(--ink); font-weight: 500; }
+
+  /* Combined Media + Privacy Card (Direction B) */
+  .media-privacy-card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 10px 11px;
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .media-divider {
+    height: 1px;
+    background: var(--line);
+  }
+
+  /* Process List with 4pt thin hover scrollbar */
+  .proc-head {
+    display: flex;
+    align-items: center;
+    padding: 0 5px;
+    font-size: 9.5px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .proc-title { font-size: 11px; font-weight: 600; color: var(--ink); }
+  .proc-scroll {
+    position: relative;
+    height: 112px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding-right: 4px;
+  }
+  .proc-scroll::-webkit-scrollbar { display: none; }
+  .proc-thumb {
+    position: absolute;
+    right: 2px;
+    top: 4px;
+    width: 4px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--thumb-scroll);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .proc-scroll-wrap { position: relative; }
+  .proc-scroll-wrap:hover .proc-thumb { opacity: 1; }
+
+  .proc-row {
+    display: flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--dim);
+    padding: 2.5px 5px;
+    border-radius: 5px;
+  }
+  .proc-row:hover { background: var(--row-hover); color: var(--ink); }
+  .proc-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .proc-mem { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+  .proc-cpu { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .proc-dots { width: 20px; text-align: center; opacity: 0.65; }
+
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 5px 0;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .footer-btn { color: var(--ink); font-weight: 500; }
+
+  .audit-box {
+    max-width: 1400px;
+    margin: 26px auto 0;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 20px;
+  }
+  .audit-box h3 { margin: 0 0 10px; font-size: 14px; }
+  .audit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .audit-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .audit-item strong { color: var(--accent); display: block; margin-bottom: 3px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="toolbar-title">
+    <h1>v5xs 监控面板 · 数据准确性校准 &amp; 声音监控原型（三方向）</h1>
+    <p>430px 实寸菜单栏弹窗 · 支持切换外观主题、拖动音量滑块、点击静音与切换声音/摄像头活跃状态</p>
+  </div>
+  <div class="toolbar-controls">
+    <div class="seg" id="themeSeg">
+      <button class="active" data-theme="light">暖纸白 (Warm Light)</button>
+      <button data-theme="dark">深林绿 (Forest Dark)</button>
+    </div>
+    <div class="seg" id="stateSeg">
+      <button class="active" data-state="active">演示：外放/占用中</button>
+      <button data-state="idle">演示：全部空闲</button>
+    </div>
+  </div>
+</div>
+
+<div class="board">
+  <!-- ==================== 方向 A ==================== -->
+  <div class="column">
+    <div class="dir-meta">
+      <span class="dir-badge">方向 A · 推荐</span>
+      <h2>独立声音控制条（克制演进）</h2>
+      <p>在「电量」与「隐私条」之间新增独立声音控制条：点击喇叭静音、滑块调音量、右侧实时百分比与系统声音设置入口；下方附当前输出设备与正在发声的应用。</p>
+    </div>
+
+    <div class="popover">
+      <div class="card header-card">
+        <div class="row between">
+          <div class="score-wrap">
+            <span class="sun-icon">☀</span>
+            <span class="score-num">92</span>
+            <span class="score-label">极佳</span>
+            <span class="score-note">磁盘 89% -8</span>
+          </div>
+          <span class="app-mgr-btn">⊞ 应用管理 ›</span>
+        </div>
+        <div class="badges">
+          <span class="badge">M2</span>
+          <span class="badge">16 GB</span>
+          <span class="badge">macOS 26.4</span>
+          <span class="badge">已运行 4 天 7 小时</span>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">CPU</span><span class="m-acc">8 核 · 4 P + 4 E</span></div>
+          <div class="m-val">25%</div>
+          <svg class="spark" viewBox="0 0 180 24" preserveAspectRatio="none">
+            <path d="M0,18 Q20,16 40,17 T80,15 T120,16 T160,14 L180,16" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">GPU 活跃度</span><span class="m-acc">8 核</span></div>
+          <div class="m-val">30%</div>
+          <svg class="spark" viewBox="0 0 180 24" preserveAspectRatio="none">
+            <path d="M0,19 L18,12 L36,15 L54,10 L72,14 L90,11 L108,16 L126,9 L144,15 L162,19 L180,13" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">内存 <span class="fix-tag">校准</span></span><span class="m-acc">压力正常</span></div>
+          <div class="m-val sm">9.86 GB</div>
+          <div class="bar-track"><div class="bar-fill" style="width:62%"></div></div>
+          <div class="m-sub"><span>压缩 1.4 GB · 62%</span><span>总计 16 GB</span></div>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">可用空间</span><span class="m-acc">总计 245.11 GB</span></div>
+          <div class="m-val sm">25.82 GB</div>
+          <div class="bar-track"><div class="bar-fill amber" style="width:89%"></div></div>
+          <div class="m-sub"><span>读 1.2 MB/s · 写 222 KB/s</span><span style="color:var(--amber);font-weight:600">已用 89%</span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">网络</span><span class="badge">Wi-Fi</span></div>
+          <div class="m-val sm">21 KB/s</div>
+          <svg class="spark-tall" viewBox="0 0 180 28" preserveAspectRatio="none">
+            <path d="M0,25 L24,24 L38,14 L46,24 L76,22 L84,12 L94,25 L120,23 L130,6 L142,24 L180,25" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <div class="m-sub"><span>上传 6 KB/s</span><span>● 下载 ● 上传</span></div>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">温度 <span class="fix-tag">修复GPU</span></span><span class="badge">正常</span></div>
+          <div class="m-val sm">63°C</div>
+          <div class="bar-track" style="margin:14px 0 14px"><div class="bar-fill" style="width:57%"></div></div>
+          <div class="m-sub"><span>GPU 61°C · M2</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="m-head"><span class="m-title">电量 <span class="fix-tag">充放状态</span></span><span style="font-size:9px;color:var(--muted)">本机与已连接外设</span></div>
+        <div class="bat-wrap">
+          <div>
+            <div style="font-size:10px;color:var(--muted)">MacBook</div>
+            <div class="m-val sm">100%</div>
+            <div style="font-size:9px;color:var(--muted)">已充满 · 电源已连接</div>
+          </div>
+          <div class="rings">
+            <div class="ring-item">
+              <svg class="ring-svg" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="14" fill="none" stroke="var(--ring-track)" stroke-width="3.5"/>
+              </svg>
+              <span class="ring-label">鼠标 —</span>
+            </div>
+            <div class="ring-item">
+              <svg class="ring-svg" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="14" fill="none" stroke="var(--ring-track)" stroke-width="3.5"/>
+                <circle cx="18" cy="18" r="14" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="88" stroke-dashoffset="0"/>
+              </svg>
+              <span class="ring-label">键盘 100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NEW SOUND CARD (Direction A) -->
+      <div class="sound-card" data-sound-widget>
+        <div class="sound-bar">
+          <button class="mute-btn" title="点击静音 / 取消静音" data-mute>🔊</button>
+          <div class="slider-wrap">
+            <input class="vol-range" type="range" min="0" max="100" value="24" style="--val:24%" />
+          </div>
+          <span class="vol-pct" data-pct>24%</span>
+          <button class="gear-btn" title="打开系统声音设置">⚙</button>
+        </div>
+        <div class="sound-meta">
+          <span>输出：<strong style="color:var(--ink);font-weight:600">MacBook 扬声器</strong></span>
+          <span class="badge live" data-audio-app>♪ Chrome 播放中</span>
+        </div>
+      </div>
+
+      <div class="privacy-card">
+        <div class="hand-box">✋</div>
+        <div class="priv-cols">
+          <div class="priv-item">
+            <div class="priv-title"><span class="dot" data-cam-dot></span>摄像头</div>
+            <div class="priv-sub" data-cam-text>空闲</div>
+          </div>
+          <div class="priv-item">
+            <div class="priv-title"><span class="dot" data-mic-dot></span>麦克风</div>
+            <div class="priv-sub" data-mic-text>空闲</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="proc-head">
+          <span class="proc-title">高占用进程</span>
+          <span style="flex:1"></span>
+          <span style="width:64px;text-align:right;color:var(--accent);font-weight:600">内存 ↓</span>
+          <span style="width:44px;text-align:right">CPU</span>
+          <span style="width:20px;text-align:center;color:var(--accent)">↻</span>
+        </div>
+        <div class="proc-scroll-wrap">
+          <div class="proc-scroll">
+            <div class="proc-row"><span class="proc-name">IntelliJ IDEA</span><span class="proc-mem">460.9 MB</span><span class="proc-cpu">0.1%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Antigravity Helper (Renderer)</span><span class="proc-mem">399.9 MB</span><span class="proc-cpu">22.5%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Antigravity</span><span class="proc-mem">341.2 MB</span><span class="proc-cpu">0.0%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Google Chrome</span><span class="proc-mem">227.6 MB</span><span class="proc-cpu">0.0%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">WeChat</span><span class="proc-mem">172.9 MB</span><span class="proc-cpu">33.1%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">T3 Code (Nightly) Helper</span><span class="proc-mem">168.9 MB</span><span class="proc-cpu">0.1%</span><span class="proc-dots">•••</span></div>
+          </div>
+          <div class="proc-thumb"></div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span class="footer-btn">设置</span>
+        <span>v0.1.5 · 每 2 秒更新</span>
+        <span class="footer-btn">退出</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 方向 B ==================== -->
+  <div class="column">
+    <div class="dir-meta">
+      <span class="dir-badge">方向 B · 紧凑融合</span>
+      <h2>媒体与隐私融合卡（几乎零增高）</h2>
+      <p>将「音量调节条」与「摄像头 / 麦克风 / 声音输出监控」合二为一：上方静音按钮 + 音量滑块 + 百分比 + 齿轮，下方三态占用指示灯一行排开，小屏幕也不挤出高度。</p>
+    </div>
+
+    <div class="popover">
+      <div class="card header-card">
+        <div class="row between">
+          <div class="score-wrap">
+            <span class="sun-icon">☀</span>
+            <span class="score-num">92</span>
+            <span class="score-label">极佳</span>
+          </div>
+          <span class="app-mgr-btn">⊞ 应用管理 ›</span>
+        </div>
+        <div class="badges">
+          <span class="badge">M2</span>
+          <span class="badge">16 GB</span>
+          <span class="badge">macOS 26.4</span>
+          <span class="badge">已运行 4 天 7 小时</span>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">CPU</span><span class="m-acc">8 核 · 4 P + 4 E</span></div>
+          <div class="m-val">25%</div>
+          <svg class="spark" viewBox="0 0 180 24" preserveAspectRatio="none">
+            <path d="M0,18 Q20,16 40,17 T80,15 T120,16 T160,14 L180,16" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">GPU 活跃度</span><span class="m-acc">8 核</span></div>
+          <div class="m-val">30%</div>
+          <svg class="spark" viewBox="0 0 180 24" preserveAspectRatio="none">
+            <path d="M0,19 L18,12 L36,15 L54,10 L72,14 L90,11 L108,16 L126,9 L144,15 L162,19 L180,13" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">内存</span><span class="m-acc">压力正常</span></div>
+          <div class="m-val sm">9.86 GB</div>
+          <div class="bar-track"><div class="bar-fill" style="width:62%"></div></div>
+          <div class="m-sub"><span>App 6.9 · 联动 1.5 · 压缩 1.4</span><span>16 GB</span></div>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">可用空间</span><span class="m-acc">总计 245.11 GB</span></div>
+          <div class="m-val sm">25.82 GB</div>
+          <div class="bar-track"><div class="bar-fill amber" style="width:89%"></div></div>
+          <div class="m-sub"><span>读 1.2 MB/s · 写 222 KB/s</span><span style="color:var(--amber);font-weight:600">已用 89%</span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">网络</span><span class="badge">Wi-Fi</span></div>
+          <div class="m-val sm">21 KB/s</div>
+          <svg class="spark-tall" viewBox="0 0 180 28" preserveAspectRatio="none">
+            <path d="M0,25 L24,24 L38,14 L46,24 L76,22 L84,12 L94,25 L120,23 L130,6 L142,24 L180,25" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <div class="m-sub"><span>上传 6 KB/s</span><span>● 下载 ● 上传</span></div>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">温度</span><span class="badge">正常</span></div>
+          <div class="m-val sm">63°C</div>
+          <div class="bar-track" style="margin:14px 0 14px"><div class="bar-fill" style="width:57%"></div></div>
+          <div class="m-sub"><span>GPU 61°C · M2</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="m-head"><span class="m-title">电量</span><span style="font-size:9px;color:var(--muted)">本机与已连接外设</span></div>
+        <div class="bat-wrap">
+          <div>
+            <div style="font-size:10px;color:var(--muted)">MacBook</div>
+            <div class="m-val sm">100%</div>
+            <div style="font-size:9px;color:var(--muted)">已充满 · 电源已连接</div>
+          </div>
+          <div class="rings">
+            <div class="ring-item">
+              <svg class="ring-svg" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="14" fill="none" stroke="var(--ring-track)" stroke-width="3.5"/>
+              </svg>
+              <span class="ring-label">鼠标 —</span>
+            </div>
+            <div class="ring-item">
+              <svg class="ring-svg" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="14" fill="none" stroke="var(--ring-track)" stroke-width="3.5"/>
+                <circle cx="18" cy="18" r="14" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-dasharray="88" stroke-dashoffset="0"/>
+              </svg>
+              <span class="ring-label">键盘 100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMBINED MEDIA + PRIVACY CARD (Direction B) -->
+      <div class="media-privacy-card" data-sound-widget>
+        <div class="sound-bar">
+          <button class="mute-btn" title="点击静音 / 取消静音" data-mute>🔊</button>
+          <div class="slider-wrap">
+            <input class="vol-range" type="range" min="0" max="100" value="24" style="--val:24%" />
+          </div>
+          <span class="vol-pct" data-pct>24%</span>
+          <button class="gear-btn" title="打开系统声音设置">⚙</button>
+        </div>
+        <div class="media-divider"></div>
+        <div class="priv-cols three">
+          <div class="priv-item">
+            <div class="priv-title"><span class="dot" data-cam-dot></span>摄像头</div>
+            <div class="priv-sub" data-cam-text>空闲</div>
+          </div>
+          <div class="priv-item">
+            <div class="priv-title"><span class="dot" data-mic-dot></span>麦克风</div>
+            <div class="priv-sub" data-mic-text>空闲</div>
+          </div>
+          <div class="priv-item">
+            <div class="priv-title"><span class="dot audio" data-out-dot></span>声音输出</div>
+            <div class="priv-sub active" data-out-text>Chrome 播放中</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="proc-head">
+          <span class="proc-title">高占用进程</span>
+          <span style="flex:1"></span>
+          <span style="width:64px;text-align:right;color:var(--accent);font-weight:600">内存 ↓</span>
+          <span style="width:44px;text-align:right">CPU</span>
+          <span style="width:20px;text-align:center;color:var(--accent)">↻</span>
+        </div>
+        <div class="proc-scroll-wrap">
+          <div class="proc-scroll">
+            <div class="proc-row"><span class="proc-name">IntelliJ IDEA</span><span class="proc-mem">460.9 MB</span><span class="proc-cpu">0.1%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Antigravity (含 Helper)</span><span class="proc-mem">741.1 MB</span><span class="proc-cpu">22.5%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Google Chrome</span><span class="proc-mem">227.6 MB</span><span class="proc-cpu">0.0%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">WeChat</span><span class="proc-mem">172.9 MB</span><span class="proc-cpu">33.1%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">T3 Code (Nightly)</span><span class="proc-mem">168.9 MB</span><span class="proc-cpu">0.1%</span><span class="proc-dots">•••</span></div>
+          </div>
+          <div class="proc-thumb"></div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span class="footer-btn">设置</span>
+        <span>v0.1.5 · 每 2 秒更新</span>
+        <span class="footer-btn">退出</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 方向 C ==================== -->
+  <div class="column">
+    <div class="dir-meta">
+      <span class="dir-badge">方向 C · 控制中心风格</span>
+      <h2>多设备音频舱 + 精细指标提示</h2>
+      <p>在声音卡片上直接支持切换输出设备（扬声器 / AirPods）与显示音频输出应用，同时在健康分、内存、温度和进程上完整呈现优化后的细粒度数据。</p>
+    </div>
+
+    <div class="popover">
+      <div class="card header-card">
+        <div class="row between">
+          <div class="score-wrap">
+            <span class="sun-icon">☀</span>
+            <span class="score-num">92</span>
+            <span class="score-label">极佳</span>
+          </div>
+          <span class="app-mgr-btn">⊞ 应用管理 ›</span>
+        </div>
+        <div class="badges">
+          <span class="badge">M2 · 8 核</span>
+          <span class="badge">16 GB</span>
+          <span class="badge">macOS 26.4</span>
+          <span class="badge warn">磁盘空间偏紧</span>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">CPU</span><span class="m-acc">4 P + 4 E</span></div>
+          <div class="m-val">25%</div>
+          <svg class="spark" viewBox="0 0 180 24" preserveAspectRatio="none">
+            <path d="M0,18 Q20,16 40,17 T80,15 T120,16 T160,14 L180,16" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">GPU 活跃度</span><span class="m-acc">8 核</span></div>
+          <div class="m-val">30%</div>
+          <svg class="spark" viewBox="0 0 180 24" preserveAspectRatio="none">
+            <path d="M0,19 L18,12 L36,15 L54,10 L72,14 L90,11 L108,16 L126,9 L144,15 L162,19 L180,13" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">内存</span><span class="m-acc">压力正常</span></div>
+          <div class="m-val sm">9.86 GB</div>
+          <div class="bar-track"><div class="bar-fill" style="width:62%"></div></div>
+          <div class="m-sub"><span>压缩 1.4 GB · 62%</span><span>16 GB</span></div>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">可用空间</span><span class="m-acc">245.11 GB</span></div>
+          <div class="m-val sm">25.82 GB</div>
+          <div class="bar-track"><div class="bar-fill amber" style="width:89%"></div></div>
+          <div class="m-sub"><span>R 1.2M · W 222K/s</span><span style="color:var(--amber);font-weight:600">89%</span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="m-head"><span class="m-title">网络</span><span class="badge">Wi-Fi</span></div>
+          <div class="m-val sm">21 KB/s</div>
+          <svg class="spark-tall" viewBox="0 0 180 28" preserveAspectRatio="none">
+            <path d="M0,25 L24,24 L38,14 L46,24 L76,22 L84,12 L94,25 L120,23 L130,6 L142,24 L180,25" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <div class="m-sub"><span>↑ 6 KB/s</span><span>● 下行 ● 上行</span></div>
+        </div>
+        <div class="card">
+          <div class="m-head"><span class="m-title">温度</span><span class="badge">正常</span></div>
+          <div class="m-val sm">63°C</div>
+          <div class="bar-track" style="margin:14px 0 14px"><div class="bar-fill" style="width:57%"></div></div>
+          <div class="m-sub"><span>GPU 61°C · M2</span></div>
+        </div>
+      </div>
+
+      <!-- RICH SOUND CARD (Direction C) -->
+      <div class="sound-card" data-sound-widget>
+        <div class="row between" style="margin-bottom:2px">
+          <span class="m-title">🔊 声音</span>
+          <div class="dev-pills">
+            <button class="dev-pill active" data-dev>MacBook 扬声器</button>
+            <button class="dev-pill" data-dev>AirPods</button>
+          </div>
+        </div>
+        <div class="sound-bar">
+          <button class="mute-btn" title="点击静音 / 取消静音" data-mute>🔊</button>
+          <div class="slider-wrap">
+            <input class="vol-range" type="range" min="0" max="100" value="24" style="--val:24%" />
+          </div>
+          <span class="vol-pct" data-pct>24%</span>
+          <button class="gear-btn" title="打开系统声音设置">⚙</button>
+        </div>
+        <div class="sound-meta">
+          <span>输入音量 78% · 采样 48 kHz</span>
+          <span class="badge live" data-audio-app>♪ Chrome 播放中</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="m-head"><span class="m-title">电量与隐私</span><span style="font-size:9px;color:var(--muted)">MacBook · 外设 · 传感器</span></div>
+        <div class="bat-wrap">
+          <div>
+            <div class="m-val sm">100%</div>
+            <div style="font-size:9px;color:var(--muted)">电源已连接 · 键盘 100%</div>
+          </div>
+          <div class="priv-cols" style="max-width:215px">
+            <div class="priv-item">
+              <div class="priv-title"><span class="dot" data-cam-dot></span>摄像头</div>
+              <div class="priv-sub" data-cam-text>空闲</div>
+            </div>
+            <div class="priv-item">
+              <div class="priv-title"><span class="dot" data-mic-dot></span>麦克风</div>
+              <div class="priv-sub" data-mic-text>空闲</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="proc-head">
+          <span class="proc-title">高占用进程</span>
+          <span style="flex:1"></span>
+          <span style="width:64px;text-align:right;color:var(--accent);font-weight:600">内存 ↓</span>
+          <span style="width:44px;text-align:right">CPU</span>
+          <span style="width:20px;text-align:center;color:var(--accent)">↻</span>
+        </div>
+        <div class="proc-scroll-wrap">
+          <div class="proc-scroll">
+            <div class="proc-row"><span class="proc-name">IntelliJ IDEA</span><span class="proc-mem">460.9 MB</span><span class="proc-cpu">0.1%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Antigravity Helper (Renderer)</span><span class="proc-mem">399.9 MB</span><span class="proc-cpu">22.5%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Antigravity</span><span class="proc-mem">341.2 MB</span><span class="proc-cpu">0.0%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">Google Chrome</span><span class="proc-mem">227.6 MB</span><span class="proc-cpu">0.0%</span><span class="proc-dots">•••</span></div>
+            <div class="proc-row"><span class="proc-name">WeChat</span><span class="proc-mem">172.9 MB</span><span class="proc-cpu">33.1%</span><span class="proc-dots">•••</span></div>
+          </div>
+          <div class="proc-thumb"></div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span class="footer-btn">设置</span>
+        <span>v0.1.5 · 每 2 秒更新</span>
+        <span class="footer-btn">退出</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="audit-box">
+  <h3>代码级准确性核查清单（本次原型已体现的改进点）</h3>
+  <div class="audit-grid">
+    <div class="audit-item">
+      <strong>1. GPU 温度数值被静默吞掉（真实 Bug）</strong>
+      当前 <code>Strings.swift</code> 中 <code>.gpu</code> 为 <code>"GPU"</code>（缺 <code>%@</code> 占位符），导致 <code>loc.t(.gpu, temperature(...))</code> 永远丢弃 GPU 温度，只显示 <code>GPU · M2</code>；另 M 系列其他型号需动态扫描温度传感键。
+    </div>
+    <div class="audit-item">
+      <strong>2. 内存统计偏高（与活动监视器不一致）</strong>
+      当前 <code>active + wire + compressor</code> 会把部分可回收缓存算成已用（截图中 <code>12.23 GB</code>），应改为 <code>internal - purgeable + wired + compressor</code> 并补充内存压力/压缩内存。
+    </div>
+    <div class="audit-item">
+      <strong>3. 健康评分未反映磁盘满载</strong>
+      截图中磁盘已用 <code>89%</code>（仅剩 25.8 GB），但评分仍为 <code>100 极佳</code>；建议纳入磁盘空间与内存压力扣分。
+    </div>
+    <div class="audit-item">
+      <strong>4. 电池充放电详情 &amp; CoreAudio 声音监控</strong>
+      电池可读取 <code>kIOPSIsChargingKey</code> 与剩余时间；声音模块可借助 CoreAudio 控制默认输出音量/静音/切换设备，并复用现有进程对象 API 检测谁在播放声音。
+    </div>
+  </div>
+</div>
+
+<script>
+  const themeSeg = document.getElementById('themeSeg');
+  themeSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    themeSeg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.body.classList.toggle('dark', btn.dataset.theme === 'dark');
+  });
+
+  const stateSeg = document.getElementById('stateSeg');
+  function applySensorState(active) {
+    document.querySelectorAll('[data-cam-dot]').forEach(el => el.classList.toggle('cam', active));
+    document.querySelectorAll('[data-cam-text]').forEach(el => {
+      el.textContent = active ? '有其他进程在访问' : '空闲';
+      el.classList.toggle('active', active);
+    });
+    document.querySelectorAll('[data-mic-dot]').forEach(el => el.classList.toggle('mic', active));
+    document.querySelectorAll('[data-mic-text]').forEach(el => {
+      el.textContent = active ? 'WeChat 占用中' : '空闲';
+      el.classList.toggle('active', active);
+    });
+    document.querySelectorAll('[data-out-dot]').forEach(el => el.classList.toggle('audio', active));
+    document.querySelectorAll('[data-out-text]').forEach(el => {
+      el.textContent = active ? 'Chrome 播放中' : '静音 / 空闲';
+      el.classList.toggle('active', active);
+    });
+    document.querySelectorAll('[data-audio-app]').forEach(el => {
+      el.textContent = active ? '♪ Chrome 播放中' : '♪ 无音频播放';
+      el.classList.toggle('live', active);
+    });
+  }
+  applySensorState(true);
+
+  stateSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    stateSeg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applySensorState(btn.dataset.state === 'active');
+  });
+
+  function speakerGlyph(vol, muted) {
+    if (muted || vol === 0) return '🔇';
+    if (vol < 35) return '🔈';
+    if (vol < 70) return '🔉';
+    return '🔊';
+  }
+
+  document.querySelectorAll('[data-sound-widget]').forEach(widget => {
+    const range = widget.querySelector('.vol-range');
+    const pct = widget.querySelector('[data-pct]');
+    const muteBtn = widget.querySelector('[data-mute]');
+    let muted = false;
+    let lastNonZero = 24;
+
+    function sync(val) {
+      const n = Number(val);
+      range.value = n;
+      range.style.setProperty('--val', n + '%');
+      pct.textContent = n + '%';
+      muteBtn.textContent = speakerGlyph(n, muted);
+      muteBtn.classList.toggle('muted', muted || n === 0);
+    }
+
+    range.addEventListener('input', () => {
+      const n = Number(range.value);
+      if (n > 0) {
+        muted = false;
+        lastNonZero = n;
+      }
+      sync(n);
+    });
+
+    muteBtn.addEventListener('click', () => {
+      muted = !muted;
+      if (muted) {
+        if (Number(range.value) > 0) lastNonZero = Number(range.value);
+        sync(0);
+      } else {
+        sync(lastNonZero || 24);
+      }
+    });
+
+    widget.querySelectorAll('[data-dev]').forEach(pill => {
+      pill.addEventListener('click', () => {
+        widget.querySelectorAll('[data-dev]').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+      });
+    });
+
+    sync(24);
+  });
+</script>
+</body>
+</html>

@@ -16,6 +16,8 @@ final class PrivacyMonitor: @unchecked Sendable {
         var micProcess: String?
         var camInUse: Bool
         var camProcess: String?
+        var audioOutInUse: Bool
+        var audioOutProcess: String?
         var supported: Bool   // false = 进程对象 API 不可用（< macOS 14.2），只给近似值
     }
 
@@ -41,29 +43,44 @@ final class PrivacyMonitor: @unchecked Sendable {
         return nil
     }
 
-    /// 读取全部音频进程，找出正在采集输入（麦克风）的进程。
-    private func microphoneInUse() -> (pid: Int32, bundleID: String?)? {
+    private struct AudioProcessActivity {
+        var mic: (pid: Int32, bundleID: String?)?
+        var output: (pid: Int32, bundleID: String?)?
+    }
+
+    /// 读取全部音频进程，同时找出正在采集输入（麦克风）与正在播放音频（输出）的进程。
+    private func audioActivity() -> AudioProcessActivity {
         let systemObject = AudioObjectID(kAudioObjectSystemObject)
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyProcessObjectList,
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain)
         var dataSize: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(systemObject, &address, 0, nil, &dataSize) == noErr else { return nil }
+        guard AudioObjectGetPropertyDataSize(systemObject, &address, 0, nil, &dataSize) == noErr else {
+            return AudioProcessActivity()
+        }
         let count = Int(dataSize) / MemoryLayout<AudioObjectID>.size
-        guard count > 0 else { return nil }
+        guard count > 0 else { return AudioProcessActivity() }
         var ids = [AudioObjectID](repeating: 0, count: count)
         var filledSize = dataSize
-        guard AudioObjectGetPropertyData(systemObject, &address, 0, nil, &filledSize, &ids) == noErr else { return nil }
-        for id in ids {
-            if let (pid, bundleID) = self.micProcess(id: id), pid != getpid() {
-                return (pid, bundleID)
-            }
+        guard AudioObjectGetPropertyData(systemObject, &address, 0, nil, &filledSize, &ids) == noErr else {
+            return AudioProcessActivity()
         }
-        return nil
+        var activity = AudioProcessActivity()
+        for id in ids {
+            guard let info = audioProcessInfo(id: id), info.pid != getpid() else { continue }
+            if activity.mic == nil && info.isInput {
+                activity.mic = (info.pid, info.bundleID)
+            }
+            if activity.output == nil && info.isOutput {
+                activity.output = (info.pid, info.bundleID)
+            }
+            if activity.mic != nil && activity.output != nil { break }
+        }
+        return activity
     }
 
-    private func micProcess(id: AudioObjectID) -> (Int32, String?)? {
+    private func audioProcessInfo(id: AudioObjectID) -> (pid: Int32, bundleID: String?, isInput: Bool, isOutput: Bool)? {
         func uint32Prop(_ selector: AudioObjectPropertySelector) -> UInt32? {
             var a = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
             var v: UInt32 = 0
@@ -85,9 +102,11 @@ final class PrivacyMonitor: @unchecked Sendable {
             guard CFGetTypeID(ref) == CFStringGetTypeID() else { return nil }
             return (ref as! CFString) as String
         }
-        guard let runningInput = uint32Prop(kAudioProcessPropertyIsRunningInput), runningInput == 1 else { return nil }
+        let isInput = uint32Prop(kAudioProcessPropertyIsRunningInput) == 1
+        let isOutput = uint32Prop(kAudioProcessPropertyIsRunningOutput) == 1
+        guard isInput || isOutput else { return nil }
         guard let pid = uint32Prop(kAudioProcessPropertyPID) else { return nil }
-        return (Int32(pid), cfProp(kAudioProcessPropertyBundleID))
+        return (Int32(pid), cfProp(kAudioProcessPropertyBundleID), isInput, isOutput)
     }
 
     /// 摄像头：用官方公开的 AVCaptureDevice.isInUseByAnotherApplication 判断是否有其他应用
@@ -109,17 +128,21 @@ final class PrivacyMonitor: @unchecked Sendable {
     }
 
     func refresh() {
-        let mic = microphoneInUse()
+        let activity = audioActivity()
         let camInUse = cameraInUse()
         let status = Status(
-            micInUse: mic != nil,
-            micProcess: mic.map {
+            micInUse: activity.mic != nil,
+            micProcess: activity.mic.map {
                 displayName(forPid: $0.pid, bundleID: $0.bundleID) ?? Strings.current(.otherProcess)
-            } ?? nil,
+            },
             camInUse: camInUse,
             // macOS 无按进程归属摄像头的公开 API：有摄像头占用但具体是哪个 App 不可知，
             // 交给 UI 显示"有其他进程在访问"，绝不编造应用名。
             camProcess: nil,
+            audioOutInUse: activity.output != nil,
+            audioOutProcess: activity.output.map {
+                displayName(forPid: $0.pid, bundleID: $0.bundleID) ?? Strings.current(.otherProcess)
+            },
             supported: true)
         // onUpdate 写入被 @MainActor 隔离的 @Published，需切回主线程。
         DispatchQueue.main.async { [weak self] in

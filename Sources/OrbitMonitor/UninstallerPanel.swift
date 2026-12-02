@@ -378,6 +378,8 @@ private final class UninstallerModel: ObservableObject {
         paths.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         let list = NSScrollView(frame: paths.frame)
         list.hasVerticalScroller = true
+        list.scrollerStyle = .overlay
+        list.autohidesScrollers = true
         list.documentView = paths
         alert.accessoryView = list
         alert.alertStyle = .warning
@@ -729,7 +731,7 @@ struct UninstallerPanel: View {
     // MARK: - 列表
     private var list: some View {
         let runningApps = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }
-        return ScrollView {
+        return ThinScrollView {
             LazyVStack(spacing: 8) {
                 ForEach(displayed) { app in
                     UninstallAppRow(

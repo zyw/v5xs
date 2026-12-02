@@ -22,6 +22,7 @@ swiftc -swift-version 6 -sdk "$sdk" -module-cache-path "$build_dir/modules" \
   -I "$build_dir" -L "$build_dir" -lMonitorCore \
   -framework AppKit -framework SwiftUI -framework Charts \
   -framework ServiceManagement -framework IOKit -framework CoreBluetooth \
+  -framework CoreAudio -framework AudioToolbox \
   Sources/OrbitMonitor/*.swift -o "$build_dir/v5xs"
 
 cp "$build_dir/v5xs" "$app_dir/Contents/MacOS/v5xs"

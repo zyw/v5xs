@@ -889,4 +889,21 @@ check(ProcessTerminationGuard.blockReason(pid: 42003, name: "java", executablePa
 let sampledProcesses = SystemSampler.processes(limit: 10)
 check(sampledProcesses.count <= 10, "SystemSampler processes respects limit 10")
 
-print("all metric, uninstaller, and process checks passed")
+// ---- 监控口径校准：健康分磁盘扣分与内存快照 ----
+check(HealthScore.value(cpu: 10, memoryFraction: 0.4, thermal: .nominal, diskUsedFraction: 0.50) == 100,
+      "normal disk usage has no penalty")
+check(HealthScore.value(cpu: 10, memoryFraction: 0.4, thermal: .nominal, diskUsedFraction: 0.90) == 93,
+      "high disk usage (90%) deducts 7.5 rounded to 93")
+check(HealthScore.value(cpu: 10, memoryFraction: 0.4, thermal: .nominal, diskUsedFraction: 1.00) == 85,
+      "full disk penalty is capped at 15 points")
+
+let memSnap = SystemSampler.memorySnapshot()
+check(memSnap != nil, "memorySnapshot resolves host VM stats")
+if let memSnap {
+    check(memSnap.usedBytes > 0, "memorySnapshot usedBytes is positive")
+    check(memSnap.usedBytes >= memSnap.wiredBytes, "memorySnapshot usedBytes includes wiredBytes")
+    check(memSnap.usedBytes == memSnap.appBytes + memSnap.wiredBytes + memSnap.compressedBytes,
+          "memorySnapshot sums app, wired, and compressed")
+}
+
+print("all metric, uninstaller, process, and calibration checks passed")

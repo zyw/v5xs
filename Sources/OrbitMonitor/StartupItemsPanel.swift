@@ -475,7 +475,7 @@ struct StartupItemsPanel: View {
     private enum StatColor { case neutral, accent, amber }
 
     private var list: some View {
-        ScrollView {
+        ThinScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(displayedGroups, id: \.0) { group in
                     groupSection(source: group.0, title: group.1, items: group.2)

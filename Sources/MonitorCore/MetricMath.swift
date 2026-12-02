@@ -85,7 +85,12 @@ public enum ThermalLevel: Sendable {
 }
 
 public enum HealthScore {
-    public static func value(cpu: Double?, memoryFraction: Double?, thermal: ThermalLevel) -> Int? {
+    public static func value(
+        cpu: Double?,
+        memoryFraction: Double?,
+        thermal: ThermalLevel,
+        diskUsedFraction: Double? = nil
+    ) -> Int? {
         guard let cpu, cpu.isFinite, (0...100).contains(cpu),
               let memoryFraction, memoryFraction.isFinite, (0...1).contains(memoryFraction)
         else { return nil }
@@ -97,7 +102,13 @@ public enum HealthScore {
         }
         let cpuPenalty = max(0, cpu - 70) * 0.4
         let memoryPenalty = max(0, memoryFraction * 100 - 80) * 0.5
-        return max(0, Int((100 - heatPenalty - cpuPenalty - memoryPenalty).rounded()))
+        let diskPenalty: Double
+        if let diskUsedFraction, diskUsedFraction.isFinite, (0...1).contains(diskUsedFraction) {
+            diskPenalty = min(15, max(0, diskUsedFraction * 100 - 85) * 1.5)
+        } else {
+            diskPenalty = 0
+        }
+        return max(0, Int((100 - heatPenalty - cpuPenalty - memoryPenalty - diskPenalty).rounded()))
     }
 
     public static func label(for score: Int) -> String {

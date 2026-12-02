@@ -146,7 +146,22 @@ public final class SystemSampler {
         )
     }
 
-    public static func memoryUsedBytes() -> UInt64? {
+    public struct MemorySnapshot: Sendable, Equatable {
+        public let usedBytes: UInt64
+        public let appBytes: UInt64
+        public let wiredBytes: UInt64
+        public let compressedBytes: UInt64
+
+        public init(usedBytes: UInt64, appBytes: UInt64, wiredBytes: UInt64, compressedBytes: UInt64) {
+            self.usedBytes = usedBytes
+            self.appBytes = appBytes
+            self.wiredBytes = wiredBytes
+            self.compressedBytes = compressedBytes
+        }
+    }
+
+    /// 对齐「活动监视器」口径：`App 内存 (internal - purgeable) + 联动内存 (wire) + 已压缩 (compressor)`。
+    public static func memorySnapshot() -> MemorySnapshot? {
         var stats = vm_statistics64_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64_data_t>.size / MemoryLayout<integer_t>.size)
         let status = withUnsafeMutablePointer(to: &stats) { pointer in
@@ -157,8 +172,23 @@ public final class SystemSampler {
         guard status == KERN_SUCCESS else { return nil }
         var pageSize: vm_size_t = 0
         guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return nil }
-        let pages = UInt64(stats.active_count) + UInt64(stats.wire_count) + UInt64(stats.compressor_page_count)
-        return pages * UInt64(pageSize)
+        let ps = UInt64(pageSize)
+        let appPages = UInt64(max(0, Int64(stats.internal_page_count) - Int64(stats.purgeable_count)))
+        let wiredPages = UInt64(stats.wire_count)
+        let compressedPages = UInt64(stats.compressor_page_count)
+        let appBytes = appPages * ps
+        let wiredBytes = wiredPages * ps
+        let compressedBytes = compressedPages * ps
+        return MemorySnapshot(
+            usedBytes: appBytes + wiredBytes + compressedBytes,
+            appBytes: appBytes,
+            wiredBytes: wiredBytes,
+            compressedBytes: compressedBytes
+        )
+    }
+
+    public static func memoryUsedBytes() -> UInt64? {
+        memorySnapshot()?.usedBytes
     }
 
     public static func diskSpace() -> (available: Int64, total: Int64)? {
@@ -184,8 +214,17 @@ public final class SystemSampler {
             let maximum = details[kIOPSMaxCapacityKey as String] as? Int ?? 0
             guard maximum > 0 else { continue }
             let percentage = min(100, max(0, Int((Double(current) / Double(maximum) * 100).rounded())))
+            let isCharging = details[kIOPSIsChargingKey as String] as? Bool ?? false
             let connected = details[kIOPSPowerSourceStateKey as String] as? String == kIOPSACPowerValue
-            return (percentage, connected ? Strings.current(.batteryConnected) : Strings.current(.batteryOnBattery))
+            let status: String
+            if isCharging {
+                status = Strings.current(.batteryCharging)
+            } else if connected {
+                status = Strings.current(.batteryConnected)
+            } else {
+                status = Strings.current(.batteryOnBattery)
+            }
+            return (percentage, status)
         }
         return nil
     }
