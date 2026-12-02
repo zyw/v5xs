@@ -35,13 +35,18 @@
 
 实际窗口扫描 `/Applications`、`~/Applications`、`/Library/Input Methods` 和 `~/Library/Input Methods`，每个位置向下最多三层，因此能发现 `~/Applications/Chrome Apps.localized/` 这类子目录中的 Web App 与输入法；排除 Apple 系统应用、指向系统路径的符号链接和 v5xs 自身，不扫描外接卷、PlayCover 与 Homebrew Caskroom。体积按文件扫描估算；最近使用来自 Spotlight，缺失时显示“未知”；安装时间取应用目录创建时间，并非购买或首次安装记录。
 
-关联文件按 Bundle ID 扫描当前用户 `~/Library`：Application Support、Caches、Containers（含 `<bundleID>.*` helper 容器）、WebKit、HTTPStorages、Cookies（`<bundleID>.binarycookies`）、Application Scripts（含 helper 脚本）、Saved Application State、Preferences（含 ByHost）、Logs、LaunchAgents（登录项），以及最近使用记录 `sfl2/sfl3/sfl4` 与 `/var/folders/.../C/<bundleID>` 临时缓存；没有 Bundle ID 目录时再按应用名匹配 Application Support 和 Caches，并在行内标注“按名称”。删前校验 `canTrash` 会逐条确认：应用本体位于搜索根下一至三层、路径确实来自该应用的扫描结果、父目录属于上述白名单、文件名匹配 Bundle ID／应用名、且不是符号链接；共享的 Group Containers、系统级 `/Library` 和归属不明路径一律不列入。
+关联文件按 Bundle ID（支持下划线）及多维应用名称（包文件名、`CFBundleName`、`CFBundleDisplayName`、本地化显示名及 `Vendor/Product` 嵌套目录）扫描当前用户目录：
+- `~/Library`：Application Support、Caches、Containers、WebKit、HTTPStorages（含 `.binarycookies`）、Application Scripts、Logs（均含 `<bundleID>.*` helper 目录），Saved Application State、Preferences（含 `<bundleID>.*.plist` 与 `ByHost`）、Cookies（`<bundleID>.binarycookies`）、LaunchAgents（含 `<bundleID>.*.plist`）、最近使用记录 `sfl2/sfl3/sfl4`，以及按名称匹配的 Application Support / Caches / Logs / Preferences / Saved Application State（行内标注“按名称”）。
+- 共享容器：`~/Library/Group Containers` 中匹配 `group.<bundleID>` 或 `<10位TeamID>.<bundleID>` 的目录会列出并标记为“共享容器（按需勾选）”，默认**不勾选**，由用户决定是否一并清理。
+- 用户主目录与 XDG 目录：`~/.*`（如 `~/.vscode`、`~/.cursor`）与 `~/.config/<app>`、`~/.cache/<app>`、`~/.local/share/<app>`、`~/.local/state/<app>`；内置高风险系统/工具目录黑名单（如 `~/.ssh`、`~/.git`、`~/.zshrc`、`~/.npm` 等）并跳过符号链接。
+- 临时目录：`/var/folders/.../C/` 与 `/var/folders/.../T/` 下的 `<bundleID>` 及 `<bundleID>.*`。
 
-卸载前会列出全部路径再次确认，执行时调用系统废纸篓；正在运行的应用会跳过，权限不足的文件逐项报告。此功能不依赖 Mole，也不执行 Mole 命令。
+删前校验 `canTrash` 会逐条确认：应用本体位于搜索根下一至三层、路径确实来自该应用的扫描结果、父目录属于上述白名单、文件名匹配 Bundle ID／应用名／安全 slug、且不是符号链接；系统级 `/Library` 和归属不明路径一律不列入。
+
+卸载前会列出全部路径再次确认；对运行中的应用（含主程序、Bundle 内 helper 与同 Bundle ID 进程）先尝试优雅退出（最长等待 3 秒），未退出的应用整组跳过并只报告一次。移入废纸篓前若存在 `~/Library/LaunchAgents/*.plist`，会先执行 `launchctl bootout gui/<uid>` 卸载后台代理；文件移除在后台线程执行，权限不足的文件逐项报告。此功能不依赖 Mole，也不执行 Mole 命令。
 
 ## 已知取舍
 
-- 已安装应用列表带缓存：首次打开卸载窗口扫描并缓存到 `~/Library/Application Support/installed-apps.json`；缓存有效期内再次打开直接读取、不重新扫描。缓存时长默认 30 天，可在“设置 → 应用列表缓存”调整（1–365 天）。点刷新总是重新扫描，并用最新数据重建缓存。全量扫描当前约 10–13 秒，成功前界面显示加载态。
-- 运行中的应用只在执行阶段拦截，列表暂不显示“运行中”标记。
-- 关联文件只处理当前用户可确认归属的路径：共享的 Group Containers、系统级路径与归属不明的目录不列出；按名称匹配的目录会标注“按名称”。
-- 扫描范围比早期版本更全（对齐 Mole 的残留清单与应用发现位置），但仍不读取系统级守护进程、安装包收据、外接卷与 Homebrew Caskroom。
+- 已安装应用列表带缓存：首次打开卸载窗口扫描并缓存到 `~/Library/Application Support/local.v5xs.app/installed-apps.json`（含 `schemaVersion` 版本校验，结构升级后自动重建）；缓存有效期内再次打开直接读取、不重新扫描，但在列表里展开某应用的关联文件时会自动对该应用做一次即时复扫以同步最新残余。缓存时长默认 30 天，可在“设置 → 应用列表缓存”调整（1–365 天）。点刷新总是重新扫描，并用最新数据重建缓存。
+- 运行中的应用会在列表行内显示“运行中”徽章，并在卸载前提示退出并等待最多 3 秒。
+- 关联文件只处理当前用户可确认归属的路径：Group Containers 默认不勾选需手动确认，系统级 `/Library`、守护进程、安装包收据、外接卷与 Homebrew Caskroom 仍不主动清理。

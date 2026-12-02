@@ -650,4 +650,243 @@ if let iconData = FileManager.default.contents(atPath: pausedIconPath), iconData
 let buildScript = (try? String(contentsOfFile: "scripts/build-app.sh", encoding: .utf8)) ?? ""
 check(buildScript.contains("PausedIcon.png"), "build script copies paused icon")
 
-print("255 metric checks passed")
+// ---- 软件卸载：残余文件发现与安全校验 ----
+check(AppRemnantScanner.isBundleIdentifier("com.example.App"), "standard bundle ID accepted")
+check(AppRemnantScanner.isBundleIdentifier("com.example.my_app-2"), "underscore bundle ID accepted")
+check(!AppRemnantScanner.isBundleIdentifier("invalid"), "single segment bundle ID rejected")
+check(!AppRemnantScanner.isBundleIdentifier("../etc/passwd"), "path traversal bundle ID rejected")
+check(!AppRemnantScanner.isBundleIdentifier(""), "empty bundle ID rejected")
+
+let uninstallRoot = FileManager.default.temporaryDirectory
+    .appendingPathComponent("v5xs-uninstall-test-\(UUID().uuidString)", isDirectory: true)
+try FileManager.default.createDirectory(at: uninstallRoot, withIntermediateDirectories: true)
+defer { try? FileManager.default.removeItem(at: uninstallRoot) }
+
+let fakeHome = uninstallRoot.appendingPathComponent("home", isDirectory: true)
+let fakeApps = uninstallRoot.appendingPathComponent("Applications", isDirectory: true)
+let fakeLibrary = fakeHome.appendingPathComponent("Library", isDirectory: true)
+let fakeTempC = uninstallRoot.appendingPathComponent("var/C", isDirectory: true)
+let fakeTempT = uninstallRoot.appendingPathComponent("var/T", isDirectory: true)
+
+func makeDir(_ url: URL) throws {
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+}
+
+func makeFile(_ url: URL, content: String = "x") throws {
+    try makeDir(url.deletingLastPathComponent())
+    try Data(content.utf8).write(to: url)
+}
+
+func makeAppBundle(at appURL: URL, bundleID: String?, bundleName: String? = nil) throws {
+    let contents = appURL.appendingPathComponent("Contents", isDirectory: true)
+    try makeDir(contents)
+    var plist: [String: Any] = [
+        "CFBundleShortVersionString": "1.0.0"
+    ]
+    if let bundleID { plist["CFBundleIdentifier"] = bundleID }
+    if let bundleName { plist["CFBundleName"] = bundleName }
+    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+    try data.write(to: contents.appendingPathComponent("Info.plist"))
+}
+
+let env = AppRemnantEnvironment(
+    homeDirectory: fakeHome,
+    temporaryCacheRoot: fakeTempC,
+    temporaryRoot: fakeTempT,
+    searchRoots: [fakeApps],
+    currentAppBundleID: "local.v5xs.app"
+)
+
+// 1. 完整残余目录测试：Visual Studio Code / Google Chrome 类多形式残余
+let codeAppURL = fakeApps.appendingPathComponent("Visual Studio Code.app", isDirectory: true)
+let codeID = "com.microsoft.VSCode"
+try makeAppBundle(at: codeAppURL, bundleID: codeID, bundleName: "Code")
+let codeIdentity = AppIdentity(
+    url: codeAppURL,
+    displayName: "Visual Studio Code",
+    bundleStem: "Visual Studio Code",
+    bundleName: "Code",
+    bundleDisplayName: nil,
+    bundleID: codeID
+)
+
+let codeExpectedPaths: [URL] = [
+    fakeLibrary.appendingPathComponent("Application Support/\(codeID)/storage.json"),
+    fakeLibrary.appendingPathComponent("Application Support/\(codeID).helper/data"),
+    fakeLibrary.appendingPathComponent("Application Support/Code/User/settings.json"),
+    fakeLibrary.appendingPathComponent("Caches/\(codeID)/cache.db"),
+    fakeLibrary.appendingPathComponent("Caches/\(codeID).ShipIt/update"),
+    fakeLibrary.appendingPathComponent("Caches/Code/CachedData"),
+    fakeLibrary.appendingPathComponent("Logs/Code/main.log"),
+    fakeLibrary.appendingPathComponent("Preferences/\(codeID).plist"),
+    fakeLibrary.appendingPathComponent("Preferences/\(codeID).LSSharedFileList.plist"),
+    fakeLibrary.appendingPathComponent("Preferences/ByHost/\(codeID).ABC123.plist"),
+    fakeLibrary.appendingPathComponent("HTTPStorages/\(codeID)/http.db"),
+    fakeLibrary.appendingPathComponent("HTTPStorages/\(codeID).binarycookies"),
+    fakeLibrary.appendingPathComponent("LaunchAgents/\(codeID).plist"),
+    fakeLibrary.appendingPathComponent("LaunchAgents/\(codeID).updater.plist"),
+    fakeTempC.appendingPathComponent("\(codeID)/c.tmp"),
+    fakeTempT.appendingPathComponent("\(codeID)/t.tmp"),
+    fakeHome.appendingPathComponent(".vscode/extensions.json"),
+    fakeHome.appendingPathComponent(".config/Code/argv.json"),
+    fakeHome.appendingPathComponent(".cache/vscode/index"),
+    fakeHome.appendingPathComponent(".local/share/vscode/db"),
+    fakeHome.appendingPathComponent(".local/state/vscode/state")
+]
+for fileURL in codeExpectedPaths {
+    try makeFile(fileURL)
+}
+let groupContainerDir = fakeLibrary.appendingPathComponent("Group Containers/group.\(codeID)", isDirectory: true)
+let teamGroupDir = fakeLibrary.appendingPathComponent("Group Containers/UBF8T346G9.\(codeID)", isDirectory: true)
+try makeFile(groupContainerDir.appendingPathComponent("shared.db"))
+try makeFile(teamGroupDir.appendingPathComponent("team.db"))
+
+// 符号链接与无关文件绝不能被列入或允许删除
+let symlinkRemnant = fakeLibrary.appendingPathComponent("Application Support/Visual Studio Code", isDirectory: true)
+try makeDir(symlinkRemnant.deletingLastPathComponent())
+try FileManager.default.createSymbolicLink(at: symlinkRemnant, withDestinationURL: fakeHome)
+let unrelatedDoc = fakeHome.appendingPathComponent("Documents/notes.txt")
+let unrelatedSupport = fakeLibrary.appendingPathComponent("Application Support/OtherApp/data.json")
+try makeFile(unrelatedDoc)
+try makeFile(unrelatedSupport)
+
+let codeRemnants = AppRemnantScanner.relatedFiles(for: codeIdentity, environment: env)
+let codeRemnantSet = Set(codeRemnants.map { $0.url.standardizedFileURL.path })
+
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Application Support/\(codeID)").standardizedFileURL.path), "discovers bundleID Application Support")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Application Support/\(codeID).helper").standardizedFileURL.path), "discovers helper Application Support")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Application Support/Code").standardizedFileURL.path), "discovers CFBundleName Application Support")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Caches/\(codeID).ShipIt").standardizedFileURL.path), "discovers ShipIt cache")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Logs/Code").standardizedFileURL.path), "discovers Logs by name")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Preferences/\(codeID).plist").standardizedFileURL.path), "discovers Preferences plist")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Preferences/\(codeID).LSSharedFileList.plist").standardizedFileURL.path), "discovers LSSharedFileList plist")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("Preferences/ByHost/\(codeID).ABC123.plist").standardizedFileURL.path), "discovers ByHost plist")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("HTTPStorages/\(codeID).binarycookies").standardizedFileURL.path), "discovers HTTPStorages binarycookies")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("LaunchAgents/\(codeID).plist").standardizedFileURL.path), "discovers main LaunchAgent")
+check(codeRemnantSet.contains(fakeLibrary.appendingPathComponent("LaunchAgents/\(codeID).updater.plist").standardizedFileURL.path), "discovers helper LaunchAgent")
+check(codeRemnantSet.contains(fakeTempC.appendingPathComponent(codeID).standardizedFileURL.path), "discovers temp C cache")
+check(codeRemnantSet.contains(fakeTempT.appendingPathComponent(codeID).standardizedFileURL.path), "discovers temp T cache")
+
+let homeDotfile = fakeHome.appendingPathComponent(".vscode").standardizedFileURL
+check(codeRemnantSet.contains(homeDotfile.path), "discovers ~/.vscode dotfile")
+check(codeRemnants.first(where: { $0.url.standardizedFileURL.path == homeDotfile.path })?.defaultSelected == true, "home dotfile is default selected")
+check(codeRemnantSet.contains(fakeHome.appendingPathComponent(".config/Code").standardizedFileURL.path), "discovers ~/.config/Code")
+check(codeRemnantSet.contains(fakeHome.appendingPathComponent(".cache/vscode").standardizedFileURL.path), "discovers ~/.cache/vscode")
+check(codeRemnantSet.contains(fakeHome.appendingPathComponent(".local/share/vscode").standardizedFileURL.path), "discovers ~/.local/share/vscode")
+check(codeRemnantSet.contains(fakeHome.appendingPathComponent(".local/state/vscode").standardizedFileURL.path), "discovers ~/.local/state/vscode")
+
+check(codeRemnantSet.contains(groupContainerDir.standardizedFileURL.path), "discovers group.<id> container")
+check(codeRemnantSet.contains(teamGroupDir.standardizedFileURL.path), "discovers TEAMID.<id> group container")
+check(codeRemnants.first(where: { $0.url.standardizedFileURL.path == groupContainerDir.standardizedFileURL.path })?.defaultSelected == false, "group container defaults to unselected")
+check(codeRemnants.first(where: { $0.url.standardizedFileURL.path == teamGroupDir.standardizedFileURL.path })?.defaultSelected == false, "team group container defaults to unselected")
+
+check(!codeRemnantSet.contains(symlinkRemnant.standardizedFileURL.path), "symlinks are excluded from remnants")
+check(!AppRemnantScanner.canTrash(symlinkRemnant, of: codeIdentity, listedFiles: codeRemnants, environment: env), "canTrash rejects symlink")
+check(!AppRemnantScanner.canTrash(unrelatedDoc, of: codeIdentity, listedFiles: codeRemnants, environment: env), "canTrash rejects unrelated document")
+check(!AppRemnantScanner.canTrash(unrelatedSupport, of: codeIdentity, listedFiles: codeRemnants, environment: env), "canTrash rejects unrelated support folder")
+
+let codeBundleItem = UninstallFile(url: codeAppURL, label: "App", bytes: 10)
+let fullCodeList = [codeBundleItem] + codeRemnants
+for remnant in fullCodeList {
+    check(AppRemnantScanner.canTrash(remnant.url, of: codeIdentity, listedFiles: fullCodeList, environment: env),
+          "canTrash accepts discovered remnant \(remnant.url.lastPathComponent)")
+}
+
+// 2. Vendor/Product 嵌套目录测试（例如 Google/Chrome）
+let chromeAppURL = fakeApps.appendingPathComponent("Google Chrome.app", isDirectory: true)
+try makeAppBundle(at: chromeAppURL, bundleID: "com.google.Chrome")
+let chromeVendorSupport = fakeLibrary.appendingPathComponent("Application Support/Google/Chrome")
+try makeFile(chromeVendorSupport.appendingPathComponent("Default/Preferences"))
+let chromeIdentity = AppIdentity(
+    url: chromeAppURL,
+    displayName: "Google Chrome",
+    bundleStem: "Google Chrome",
+    bundleID: "com.google.Chrome"
+)
+let chromeRemnants = AppRemnantScanner.relatedFiles(for: chromeIdentity, environment: env)
+check(chromeRemnants.contains(where: { $0.url.standardizedFileURL == chromeVendorSupport.standardizedFileURL }),
+      "discovers Vendor/Product nested Application Support")
+check(AppRemnantScanner.canTrash(chromeVendorSupport, of: chromeIdentity, listedFiles: chromeRemnants, environment: env),
+      "canTrash accepts Vendor/Product nested remnant")
+
+// 3. 下划线 Bundle ID 测试
+let underscoreAppURL = fakeApps.appendingPathComponent("MyTool.app", isDirectory: true)
+try makeAppBundle(at: underscoreAppURL, bundleID: "com.example.my_tool")
+let underscoreSupport = fakeLibrary.appendingPathComponent("Application Support/com.example.my_tool")
+try makeFile(underscoreSupport.appendingPathComponent("cfg.json"))
+let underscoreIdentity = AppIdentity(
+    url: underscoreAppURL,
+    displayName: "MyTool",
+    bundleStem: "MyTool",
+    bundleID: "com.example.my_tool"
+)
+let underscoreRemnants = AppRemnantScanner.relatedFiles(for: underscoreIdentity, environment: env)
+check(underscoreRemnants.contains(where: { $0.url.standardizedFileURL == underscoreSupport.standardizedFileURL }),
+      "discovers remnants for bundle ID with underscore")
+
+// 4. 安全黑名单测试：即使应用叫 Git / SSH / Config，也绝不匹配 ~/.git ~/.ssh ~/.config ~/.npm
+for dangerousName in ["Git", "SSH", "Config", "Npm"] {
+    let dotPath = fakeHome.appendingPathComponent("." + dangerousName.lowercased())
+    try makeFile(dotPath.appendingPathComponent("secret"))
+    let dangerApp = fakeApps.appendingPathComponent("\(dangerousName).app", isDirectory: true)
+    try makeAppBundle(at: dangerApp, bundleID: "org.test.\(dangerousName.lowercased())")
+    let dangerIdentity = AppIdentity(
+        url: dangerApp,
+        displayName: dangerousName,
+        bundleStem: dangerousName,
+        bundleID: "org.test.\(dangerousName.lowercased())"
+    )
+    let dangerRemnants = AppRemnantScanner.relatedFiles(for: dangerIdentity, environment: env)
+    check(!dangerRemnants.contains(where: { $0.url.standardizedFileURL == dotPath.standardizedFileURL }),
+          "denylist protects ~/.\(dangerousName.lowercased())")
+}
+
+// 5. Apple 系统应用与 v5xs 自身禁止删除
+let appleApp = fakeApps.appendingPathComponent("Safari.app", isDirectory: true)
+try makeAppBundle(at: appleApp, bundleID: "com.apple.Safari")
+let appleIdentity = AppIdentity(url: appleApp, displayName: "Safari", bundleStem: "Safari", bundleID: "com.apple.Safari")
+check(!AppRemnantScanner.canTrash(appleApp, of: appleIdentity, listedFiles: [UninstallFile(url: appleApp, label: "App", bytes: 1)], environment: env),
+      "canTrash blocks com.apple.* apps")
+
+let selfApp = fakeApps.appendingPathComponent("v5xs.app", isDirectory: true)
+try makeAppBundle(at: selfApp, bundleID: "local.v5xs.app")
+let selfIdentity = AppIdentity(url: selfApp, displayName: "v5xs", bundleStem: "v5xs", bundleID: "local.v5xs.app")
+check(!AppRemnantScanner.canTrash(selfApp, of: selfIdentity, listedFiles: [UninstallFile(url: selfApp, label: "App", bytes: 1)], environment: env),
+      "canTrash blocks current app itself")
+
+// ---- 进程终止安全守卫与 Top 10 进程采样 ----
+let currentUID = getuid()
+let currentPID = getpid()
+
+check(ProcessInspector.ownerUID(of: currentPID) == currentUID, "ownerUID resolves current user UID")
+check(ProcessTerminationGuard.blockReason(pid: 0, name: "kernel_task", executablePath: "/System/Library/Kernels/kernel", ownerUID: 0, currentPID: currentPID, currentUID: currentUID) == .systemPID,
+      "blocks PID 0")
+check(ProcessTerminationGuard.blockReason(pid: 1, name: "launchd", executablePath: "/sbin/launchd", ownerUID: currentUID, currentPID: currentPID, currentUID: currentUID) == .systemPID,
+      "blocks PID 1")
+check(ProcessTerminationGuard.blockReason(pid: currentPID, name: "v5xs", executablePath: "/Applications/v5xs.app/Contents/MacOS/v5xs", ownerUID: currentUID, currentPID: currentPID, currentUID: currentUID) == .selfProcess,
+      "blocks self PID")
+check(ProcessTerminationGuard.blockReason(pid: 42000, name: "java", executablePath: "/usr/bin/java", ownerUID: currentUID + 1, currentPID: currentPID, currentUID: currentUID) == .differentOwner,
+      "blocks different owner UID")
+
+for (procName, procPath) in [
+    ("WindowServer", "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer"),
+    ("loginwindow", "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow"),
+    ("Dock", "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"),
+    ("Finder", "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"),
+    ("cfprefsd", "/usr/sbin/cfprefsd"),
+    ("helper", "/usr/libexec/somehelper"),
+    ("mount", "/sbin/mount")
+] {
+    check(ProcessTerminationGuard.blockReason(pid: 42001, name: procName, executablePath: procPath, ownerUID: currentUID, currentPID: currentPID, currentUID: currentUID) == .protectedProcess,
+          "blocks protected process \(procName)")
+}
+
+check(ProcessTerminationGuard.blockReason(pid: 42002, name: "IntelliJ IDEA", executablePath: "/Applications/IntelliJ IDEA.app/Contents/MacOS/idea", ownerUID: currentUID, currentPID: currentPID, currentUID: currentUID) == nil,
+      "allows current-user GUI app")
+check(ProcessTerminationGuard.blockReason(pid: 42003, name: "java", executablePath: "/Library/Java/JavaVirtualMachines/jdk/Contents/Home/bin/java", ownerUID: currentUID, currentPID: currentPID, currentUID: currentUID) == nil,
+      "allows current-user CLI process")
+
+let sampledProcesses = SystemSampler.processes(limit: 10)
+check(sampledProcesses.count <= 10, "SystemSampler processes respects limit 10")
+
+print("all metric, uninstaller, and process checks passed")

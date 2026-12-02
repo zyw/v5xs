@@ -13,6 +13,7 @@ struct MonitorPanel: View {
     let onOpenUpdateSettings: () -> Void
     let onOpenUninstaller: () -> Void
     @State private var headerHovering = false
+    @State private var hoveringProcessList = false
     private var chartPoints: [NetworkPoint] {
         let start = Date().addingTimeInterval(-60)
         return store.networkHistory.filter { $0.time >= start }
@@ -474,9 +475,19 @@ struct MonitorPanel: View {
                     .font(.system(size: 10))
                     .foregroundStyle(p.dim)
                     .padding(.horizontal, 5)
-            }
-            ForEach(store.processes) { process in
-                ProcessRow(process: process) { store.refreshProcesses() }
+            } else {
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: 3) {
+                        ForEach(store.processes) { process in
+                            ProcessRow(process: process) { store.refreshProcesses() }
+                        }
+                    }
+                }
+                .scrollIndicators(hoveringProcessList ? .visible : .hidden)
+                .frame(height: 122)
+                .onHover { inside in
+                    hoveringProcessList = inside
+                }
             }
         }
         .panel()
@@ -607,7 +618,7 @@ private struct BatteryRing: View {
 
 private struct ProcessRow: View {
     let process: ProcessReading
-    let onAction: () -> Void
+    let onAction: @MainActor @Sendable () -> Void
     @State private var hovering = false
     @Environment(\.localization) private var loc
     @Environment(\.appTheme) private var theme
@@ -639,11 +650,12 @@ private struct ProcessRow: View {
                 Divider()
                 // 用 ProcessInspector（libproc）判断可用性：NSRunningApplication 对
                 // 非 GUI 进程恒为 nil，曾导致进程榜里绝大多数条目无法操作。
-                Button(loc.t(.terminate)) { ProcessActions.terminate(process, force: false); onAction() }
-                    .disabled(!ProcessActions.canTerminate(process))
+                Button(loc.t(.terminate)) {
+                    ProcessActions.terminate(process, force: false, onComplete: onAction)
+                }
+                .disabled(!ProcessActions.canTerminate(process))
                 Button(loc.t(.forceQuit) + "…", role: .destructive) {
-                    ProcessActions.terminate(process, force: true)
-                    onAction()
+                    ProcessActions.terminate(process, force: true, onComplete: onAction)
                 }
                 .disabled(!ProcessActions.canTerminate(process))
             } label: {

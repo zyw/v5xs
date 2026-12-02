@@ -32,15 +32,17 @@ public struct ProcessReading: Identifiable, Sendable {
     public let name: String
     public let executablePath: String
     public let startTime: String
+    public let ownerUID: UInt32?
     public let memoryBytes: UInt64
     public let cpuPercent: Double
     public var id: Int32 { pid }
 
-    public init(pid: Int32, name: String, executablePath: String, startTime: String, memoryBytes: UInt64, cpuPercent: Double) {
+    public init(pid: Int32, name: String, executablePath: String, startTime: String, ownerUID: UInt32? = nil, memoryBytes: UInt64, cpuPercent: Double) {
         self.pid = pid
         self.name = name
         self.executablePath = executablePath
         self.startTime = startTime
+        self.ownerUID = ownerUID
         self.memoryBytes = memoryBytes
         self.cpuPercent = cpuPercent
     }
@@ -57,20 +59,22 @@ public struct ProcessReading: Identifiable, Sendable {
         // `ps -o comm=` 来自内核 p_comm（仅 MAXCOMLEN=16 字节），长路径会被截断，
         // 截断值既不是完整路径、也无法与完整路径比对，后续「终止」必然误判。
         // `ps lstart=` 是本地化文本，随 locale/时区变化，不适合做身份比对。
-        guard let identity = ProcessInspector.identity(of: pid) else { return nil }
+        guard let path = ProcessInspector.executablePath(of: pid),
+              let details = ProcessInspector.processDetails(of: pid) else { return nil }
 
         let name: String
-        if let appRange = identity.path.range(of: ".app/", options: .backwards) {
-            let bundlePath = String(identity.path[..<appRange.lowerBound])
+        if let appRange = path.range(of: ".app/", options: .backwards) {
+            let bundlePath = String(path[..<appRange.lowerBound])
             name = URL(fileURLWithPath: bundlePath).lastPathComponent
         } else {
-            name = URL(fileURLWithPath: identity.path).lastPathComponent
+            name = URL(fileURLWithPath: path).lastPathComponent
         }
         return ProcessReading(
             pid: pid,
             name: name,
-            executablePath: identity.path,
-            startTime: identity.start,
+            executablePath: path,
+            startTime: details.start,
+            ownerUID: details.ownerUID,
             memoryBytes: rss * 1024,
             cpuPercent: cpu
         )
@@ -264,7 +268,7 @@ public final class SystemSampler {
         return (SMCTemperatures.cpu(from: readings), SMCTemperatures.gpu(from: readings))
     }
 
-    public static func processes(sortByCPU: Bool = false) -> [ProcessReading] {
+    public static func processes(sortByCPU: Bool = false, limit: Int = 10) -> [ProcessReading] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/ps")
         process.arguments = ["-A", "-o", "pid=,pcpu=,rss=,lstart=,comm="]
@@ -278,7 +282,7 @@ public final class SystemSampler {
               let text = String(data: data, encoding: .utf8) else { return [] }
         return text.split(separator: "\n").compactMap { ProcessReading.parse(String($0)) }
         .sorted { sortByCPU ? ($0.cpuPercent > $1.cpuPercent) : ($0.memoryBytes > $1.memoryBytes) }
-        .prefix(5)
+        .prefix(max(1, limit))
         .map { $0 }
     }
 

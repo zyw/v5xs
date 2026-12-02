@@ -49,7 +49,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case updateSignatureMissing, updateSignatureMalformed, updateSignatureInvalid, updateSigningKeyInvalid, updateChecksumMissing
     case updateNotesTitle, updateNotesSubtitle, updateNotesUnavailable, updateNotesOpen
     case startupLoginItemGeneric, startupLoginItemAuto, startupCannotToggle, startupThirdPartyHint, startupKindLoginItem, startupKindUserAgent, startupKindSystemAgent, startupKindDaemon, startupTotal, startupEnabledAtBoot, startupNeedsPermission, startupSystemAgentDaemon, rescanStartupItems, searchStartupPlaceholder, noMatchingStartupItems, itemsCount, clickToToggle, startupFooterNote, startupToggleWarning, batteryOnBattery, browserName, webPage, otherProcess
-    case uninstallAppBody, uninstallAppSupport, uninstallCaches, uninstallContainers, uninstallSavedState, uninstallPreferences, uninstallLoginItem, uninstallAppScripts, uninstallLogs, uninstallRecentDocs, uninstallTempCache, uninstallAppSupportByName, uninstallCacheByName, colName, colSize, colLastUsed, colInstalled, confirmMoveAppsTitle, confirmMoveAppsMessage, moveToTrash, cancelQuitAppFirst, ownershipUnconfirmed, startupItemsTab, uninstallWindowSubtitle, startupWindowSubtitle, willFree, nothingSelected, selectedAppsSummary, searchAppsPlaceholder, clearSearch, rescanHint, installedSummary, relatedFilesCount, noAppsFound, lastUsedUnknown, activeNow, selectApp, deselectApp, selectedEstimate, expandFiles, collapseFiles, filesToProcess, reviewEachFile, onlyExactMatch, copyPath, noAppSelectedHint, appsCount, estimatedFree, moveToTrashWithCount, someFilesFailed, scanInProgress
+    case uninstallAppBody, uninstallAppSupport, uninstallCaches, uninstallContainers, uninstallSavedState, uninstallPreferences, uninstallLoginItem, uninstallAppScripts, uninstallLogs, uninstallRecentDocs, uninstallTempCache, uninstallAppSupportByName, uninstallCacheByName, uninstallLogsByName, uninstallPreferencesByName, uninstallGroupContainers, uninstallHomeConfig, uninstallXdgConfig, uninstallXdgCache, uninstallXdgData, colName, colSize, colLastUsed, colInstalled, confirmMoveAppsTitle, confirmMoveAppsMessage, moveToTrash, cancelQuitAppFirst, ownershipUnconfirmed, startupItemsTab, uninstallWindowSubtitle, startupWindowSubtitle, willFree, nothingSelected, selectedAppsSummary, searchAppsPlaceholder, clearSearch, rescanHint, installedSummary, relatedFilesCount, noAppsFound, lastUsedUnknown, activeNow, selectApp, deselectApp, selectedEstimate, expandFiles, collapseFiles, filesToProcess, reviewEachFile, onlyExactMatch, copyPath, noAppSelectedHint, appsCount, estimatedFree, moveToTrashWithCount, someFilesFailed, scanInProgress
     case checkUpdatesEllipsis, newVersionMenu, requiresMacOS, noDownloadForArch, feedMalformed, feedMissingVersion, feedMissingDownloads, updateNotHTTP, updateBadStatus, updateCannotConnect
     case tooltipStatus, menuOpenPanel, menuPauseAnimation, menuChangeAnimal, menuLoginAtStartup, menuSettings, menuQuit, cannotChangeLogin, operationFailed, uninstallerWindowTitle, updateNotConfiguredShort
     case permissionDenied, processAlreadyExited, signalFailed, invalidSignal
@@ -61,6 +61,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case menuAppManager, appManagerShort, diskUsedPercent, updateBadgeAvailable, updateBadgeReady
     case runningBadge, relatedFilesBrief, quitAndMoveToTrash, openSystemLoginItems
     case startupFilterAll, startupDetailTitle, startupPathLabel, startupExecLabel, launchAtLoginHint
+    case protectedProcessBlocked
 }
 
 public enum Strings {
@@ -153,6 +154,7 @@ public enum Strings {
         .cannotTerminate: "无法终止 %@。\\n%@",
         .cannotForceTerminate: "无法强制退出 %@。\\n%@",
         .processChangedDuringConfirm: "确认期间进程已经结束或 PID 已变化",
+        .protectedProcessBlocked: "已阻止操作：%@ 是系统核心进程或受保护进程，结束它可能导致系统不稳定。",
         .cannotLocateAppFile: "无法定位此进程的应用文件",
         .operationIncomplete: "操作未完成",
         .processListUnavailable: "当前无法读取进程列表",
@@ -303,6 +305,13 @@ public enum Strings {
         .uninstallTempCache: "临时缓存",
         .uninstallAppSupportByName: "App 支持文件（按名称）",
         .uninstallCacheByName: "缓存（按名称）",
+        .uninstallLogsByName: "日志（按名称）",
+        .uninstallPreferencesByName: "偏好设置（按名称）",
+        .uninstallGroupContainers: "共享容器（按需勾选）",
+        .uninstallHomeConfig: "主目录配置 (~)",
+        .uninstallXdgConfig: "配置目录 (~/.config)",
+        .uninstallXdgCache: "缓存 (~/.cache)",
+        .uninstallXdgData: "本地数据 (~/.local)",
         .colName: "名称",
         .colSize: "占用体积",
         .colLastUsed: "最近使用",
@@ -490,6 +499,7 @@ public enum Strings {
         .cannotTerminate: "無法終止 %@。\\n%@",
         .cannotForceTerminate: "無法強制結束 %@。\\n%@",
         .processChangedDuringConfirm: "確認期間程序已結束或 PID 已變更",
+        .protectedProcessBlocked: "已阻止操作：%@ 是系統核心程序或受保護程序，結束它可能導致系統不穩定。",
         .cannotLocateAppFile: "無法定位此程序的應用程式檔案",
         .operationIncomplete: "操作未完成",
         .processListUnavailable: "目前無法讀取程序清單",
@@ -640,6 +650,13 @@ public enum Strings {
         .uninstallTempCache: "暫存快取",
         .uninstallAppSupportByName: "App 支援檔案（依名稱）",
         .uninstallCacheByName: "快取（依名稱）",
+        .uninstallLogsByName: "日誌（依名稱）",
+        .uninstallPreferencesByName: "偏好設定（依名稱）",
+        .uninstallGroupContainers: "共享容器（按需勾選）",
+        .uninstallHomeConfig: "主目錄設定 (~)",
+        .uninstallXdgConfig: "設定目錄 (~/.config)",
+        .uninstallXdgCache: "快取 (~/.cache)",
+        .uninstallXdgData: "本地資料 (~/.local)",
         .colName: "名稱",
         .colSize: "佔用大小",
         .colLastUsed: "最近使用",
@@ -827,6 +844,7 @@ public enum Strings {
         .cannotTerminate: "Could not terminate %@.\\n%@",
         .cannotForceTerminate: "Could not force quit %@.\\n%@",
         .processChangedDuringConfirm: "The process exited or its PID changed during confirmation",
+        .protectedProcessBlocked: "Blocked: %@ is a core system or protected process; terminating it may destabilize macOS.",
         .cannotLocateAppFile: "Could not locate this process's app file",
         .operationIncomplete: "Action incomplete",
         .processListUnavailable: "Process list unavailable",
@@ -977,6 +995,13 @@ public enum Strings {
         .uninstallTempCache: "Temporary cache",
         .uninstallAppSupportByName: "Application Support (by name)",
         .uninstallCacheByName: "Caches (by name)",
+        .uninstallLogsByName: "Logs (by name)",
+        .uninstallPreferencesByName: "Preferences (by name)",
+        .uninstallGroupContainers: "Group Container (optional)",
+        .uninstallHomeConfig: "Home config (~)",
+        .uninstallXdgConfig: "Config (~/.config)",
+        .uninstallXdgCache: "Cache (~/.cache)",
+        .uninstallXdgData: "Local data (~/.local)",
         .colName: "Name",
         .colSize: "Size",
         .colLastUsed: "Last used",

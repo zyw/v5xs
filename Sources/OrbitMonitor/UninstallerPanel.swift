@@ -3,26 +3,35 @@ import CoreServices
 import MonitorCore
 import SwiftUI
 
-private struct UninstallFile: Identifiable, Sendable, Codable {
-    let url: URL
-    let label: String
-    let bytes: Int64
-    var id: URL { url }
-}
-
 private struct InstalledApp: Identifiable, Sendable, Codable {
     let url: URL
     let name: String
+    let bundleStem: String
+    let bundleName: String?
+    let bundleDisplayName: String?
     let bundleID: String?
     let version: String
     let bytes: Int64
     let lastUsed: Date?
     let installed: Date?
-    let files: [UninstallFile]
+    var files: [UninstallFile]
     var id: URL { url }
+
+    var identity: AppIdentity {
+        AppIdentity(
+            url: url,
+            displayName: name,
+            bundleStem: bundleStem,
+            bundleName: bundleName,
+            bundleDisplayName: bundleDisplayName,
+            bundleID: bundleID
+        )
+    }
 }
 
 private struct AppListCache: Codable {
+    static let currentSchemaVersion = 2
+    var schemaVersion: Int = currentSchemaVersion
     var savedAt: Date
     var apps: [InstalledApp]
 }
@@ -53,7 +62,8 @@ fileprivate enum AppInventoryCache {
     fileprivate static func load(maxAgeSeconds: TimeInterval) -> [InstalledApp]? {
         guard maxAgeSeconds > 0, let url = fileURL,
               let data = try? Data(contentsOf: url),
-              let entry = try? JSONDecoder().decode(AppListCache.self, from: data) else { return nil }
+              let entry = try? JSONDecoder().decode(AppListCache.self, from: data),
+              entry.schemaVersion == AppListCache.currentSchemaVersion else { return nil }
         guard Date().timeIntervalSince(entry.savedAt) <= maxAgeSeconds else { return nil }
         return entry.apps
     }
@@ -64,7 +74,11 @@ fileprivate enum AppInventoryCache {
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        let entry = AppListCache(savedAt: Date(), apps: apps)
+        let entry = AppListCache(
+            schemaVersion: AppListCache.currentSchemaVersion,
+            savedAt: Date(),
+            apps: apps
+        )
         if let data = try? JSONEncoder().encode(entry) {
             try? data.write(to: url, options: [.atomic])
         }
@@ -85,16 +99,11 @@ fileprivate enum AppInventoryCache {
 }
 
 private enum AppInventory {
-    static let roots = [
-        URL(fileURLWithPath: "/Applications", isDirectory: true),
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true),
-        URL(fileURLWithPath: "/Library/Input Methods", isDirectory: true),
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Input Methods", isDirectory: true)
-    ]
+    static let roots = AppRemnantEnvironment.live.searchRoots
 
     static func scan() -> [InstalledApp] {
         let fm = FileManager.default
+        let environment = AppRemnantEnvironment.live
         var found: [InstalledApp] = []
         var seenPaths = Set<String>()
         for root in roots {
@@ -107,15 +116,32 @@ private enum AppInventory {
                 guard identifier != Bundle.main.bundleIdentifier,
                       identifier?.hasPrefix("com.apple.") != true else { continue }
                 let name = fm.displayName(atPath: url.path)
-                let files = relatedFiles(for: identifier, name: name, appURL: url)
+                let bundleStem = url.deletingPathExtension().lastPathComponent
+                let bundleName = bundle.infoDictionary?["CFBundleName"] as? String
+                let bundleDisplayName = bundle.infoDictionary?["CFBundleDisplayName"] as? String
+                let identity = AppIdentity(
+                    url: url,
+                    displayName: name,
+                    bundleStem: bundleStem,
+                    bundleName: bundleName,
+                    bundleDisplayName: bundleDisplayName,
+                    bundleID: identifier
+                )
+                let files = AppRemnantScanner.relatedFiles(for: identity, environment: environment)
                 let metadata = MDItemCreate(kCFAllocatorDefault, url.path as CFString)
                 let used = metadata.flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date }
-                let appBytes = size(of: url)
+                let appBytes = AppRemnantScanner.fileSize(of: url)
                 found.append(InstalledApp(
-                    url: url, name: name,
+                    url: url,
+                    name: name,
+                    bundleStem: bundleStem,
+                    bundleName: bundleName,
+                    bundleDisplayName: bundleDisplayName,
                     bundleID: identifier,
                     version: bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—",
-                    bytes: appBytes, lastUsed: used, installed: values.creationDate,
+                    bytes: appBytes,
+                    lastUsed: used,
+                    installed: values.creationDate,
                     files: [UninstallFile(url: url, label: Strings.current(.uninstallAppBody), bytes: appBytes)] + files
                 ))
             }
@@ -125,8 +151,16 @@ private enum AppInventory {
         return found.map { app in
             guard let identifier = app.bundleID, identifierCounts[identifier, default: 0] > 1 else { return app }
             return InstalledApp(
-                url: app.url, name: app.name, bundleID: app.bundleID, version: app.version,
-                bytes: app.bytes, lastUsed: app.lastUsed, installed: app.installed,
+                url: app.url,
+                name: app.name,
+                bundleStem: app.bundleStem,
+                bundleName: app.bundleName,
+                bundleDisplayName: app.bundleDisplayName,
+                bundleID: app.bundleID,
+                version: app.version,
+                bytes: app.bytes,
+                lastUsed: app.lastUsed,
+                installed: app.installed,
                 files: Array(app.files.prefix(1))
             )
         }
@@ -160,168 +194,38 @@ private enum AppInventory {
         return results
     }
 
-    private static func relatedFiles(for identifier: String?, name: String, appURL: URL) -> [UninstallFile] {
-        guard let identifier, isBundleIdentifier(identifier) else { return [] }
-        let fm = FileManager.default
-        let library = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library", isDirectory: true)
-        var files: [UninstallFile] = []
-        var seen = Set<String>()
-
-        func add(_ url: URL, _ label: String) {
-            let standardized = url.standardizedFileURL
-            guard seen.insert(standardized.path).inserted,
-                  let attributes = try? fm.attributesOfItem(atPath: standardized.path),
-                  attributes[.type] as? FileAttributeType != .typeSymbolicLink else { return }
-            files.append(UninstallFile(url: standardized, label: label, bytes: size(of: standardized)))
-        }
-
-        func addChildren(of folder: URL, label: String, where matches: (String) -> Bool) {
-            guard let children = try? fm.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: [.isSymbolicLinkKey], options: [.skipsHiddenFiles]
-            ) else { return }
-            for child in children.sorted(by: { $0.lastPathComponent < $1.lastPathComponent })
-            where matches(child.lastPathComponent) {
-                add(child, label)
+    static func isRunningInstance(_ running: NSRunningApplication, of app: InstalledApp) -> Bool {
+        guard !running.isTerminated else { return false }
+        let appURL = app.url.standardizedFileURL
+        if let bundleURL = running.bundleURL?.standardizedFileURL {
+            if bundleURL == appURL || bundleURL.path.hasPrefix(appURL.path + "/") {
+                return true
             }
         }
-
-        for (folder, label) in [
-            ("Application Support", Strings.current(.uninstallAppSupport)),
-            ("Caches", Strings.current(.uninstallCaches)),
-            ("Containers", Strings.current(.uninstallContainers)), ("WebKit", "WebKit"),
-            ("HTTPStorages", "HTTPStorages"), ("Application Scripts", Strings.current(.uninstallAppScripts)),
-            ("Logs", Strings.current(.uninstallLogs))
-        ] {
-            add(library.appendingPathComponent(folder).appendingPathComponent(identifier), label)
+        if let bundleID = app.bundleID, running.bundleIdentifier == bundleID {
+            return true
         }
-        add(library.appendingPathComponent("Saved Application State")
-                .appendingPathComponent(identifier + ".savedState"), Strings.current(.uninstallSavedState))
-        add(library.appendingPathComponent("Preferences")
-                .appendingPathComponent(identifier + ".plist"), Strings.current(.uninstallPreferences))
-        addChildren(of: library.appendingPathComponent("Preferences/ByHost"), label: Strings.current(.uninstallPreferences)) {
-            $0.hasPrefix(identifier + ".")
-        }
-        add(library.appendingPathComponent("Cookies")
-                .appendingPathComponent(identifier + ".binarycookies"), "Cookies")
-        add(library.appendingPathComponent("LaunchAgents")
-                .appendingPathComponent(identifier + ".plist"), Strings.current(.uninstallLoginItem))
-        addChildren(of: library.appendingPathComponent("Containers"), label: Strings.current(.uninstallContainers)) {
-            $0.hasPrefix(identifier + ".")
-        }
-        addChildren(of: library.appendingPathComponent("Application Scripts"), label: Strings.current(.uninstallAppScripts)) {
-            $0.hasPrefix(identifier + ".")
-        }
-
-        let recentDocuments = library
-            .appendingPathComponent("Application Support/com.apple.sharedfilelist")
-            .appendingPathComponent("com.apple.LSSharedFileList.ApplicationRecentDocuments")
-        for suffix in ["sfl2", "sfl3", "sfl4"] {
-            add(recentDocuments.appendingPathComponent(identifier + "." + suffix), Strings.current(.uninstallRecentDocs))
-        }
-        if let cacheRoot = temporaryCacheRoot {
-            addChildren(of: cacheRoot, label: Strings.current(.uninstallTempCache)) {
-                $0 == identifier || $0.hasPrefix(identifier + ".")
-            }
-        }
-        if name.count >= 3, !name.contains("/"), name != identifier {
-            add(library.appendingPathComponent("Application Support").appendingPathComponent(name),
-                Strings.current(.uninstallAppSupportByName))
-            add(library.appendingPathComponent("Caches").appendingPathComponent(name),
-                Strings.current(.uninstallCacheByName))
-        }
-        return files
-    }
-
-    private static var temporaryCacheRoot: URL? {
-        let fm = FileManager.default
-        let temp = fm.temporaryDirectory.standardizedFileURL
-        let candidates = [
-            temp.deletingLastPathComponent().appendingPathComponent("C", isDirectory: true),
-            temp.appendingPathComponent("C", isDirectory: true)
-        ]
-        return candidates.first { fm.fileExists(atPath: $0.path) }
-    }
-
-    private static func isBundleIdentifier(_ identifier: String) -> Bool {
-        identifier.range(of: #"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$"#,
-                        options: .regularExpression) != nil
-    }
-
-    private static func size(of url: URL) -> Int64 {
-        let fm = FileManager.default
-        if let attributes = try? fm.attributesOfItem(atPath: url.path),
-           attributes[.type] as? FileAttributeType == .typeRegular {
-            return (attributes[.size] as? NSNumber)?.int64Value ?? 0
-        }
-        guard let enumerator = fm.enumerator(
-            at: url, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
-            options: []
-        ) else { return 0 }
-        var total: Int64 = 0
-        for case let child as URL in enumerator {
-            guard let values = try? child.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-                  values.isRegularFile == true else { continue }
-            total += Int64(values.fileSize ?? 0)
-        }
-        return total
+        return false
     }
 
     static func canTrash(_ file: URL, of app: InstalledApp) -> Bool {
-        let standardized = file.standardizedFileURL
-        guard app.files.contains(where: { $0.url.standardizedFileURL == standardized }),
-              app.bundleID != Bundle.main.bundleIdentifier,
-              app.bundleID?.hasPrefix("com.apple.") != true,
-              (try? standardized.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true else {
-            return false
-        }
-        guard isInsideSearchRoot(app.url),
-              Bundle(url: app.url)?.bundleIdentifier == app.bundleID else { return false }
-        if standardized == app.url.standardizedFileURL { return true }
-        guard let identifier = app.bundleID, isBundleIdentifier(identifier) else { return false }
-        return removableRemnant(standardized, identifier: identifier, appName: app.name)
+        AppRemnantScanner.canTrash(file, of: app.identity, listedFiles: app.files)
     }
 
-    /// A bundle must sit one to three levels below a search root, mirroring the
-    /// discovery rule (for example "Applications/Chrome Apps.localized/X.app").
-    private static func isInsideSearchRoot(_ bundle: URL) -> Bool {
-        let path = bundle.standardizedFileURL.path
-        for root in roots {
-            let rootPath = root.standardizedFileURL.path
-            guard path.hasPrefix(rootPath + "/") else { continue }
-            let depth = path.dropFirst(rootPath.count + 1).split(separator: "/").count
-            if (1...3).contains(depth) { return true }
-        }
-        return false
-    }
-
-    private static func removableRemnant(_ url: URL, identifier: String, appName: String) -> Bool {
-        let library = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library", isDirectory: true).standardizedFileURL
-        let parent = url.deletingLastPathComponent().standardizedFileURL
-        let leaf = url.lastPathComponent
-        let nameMatches = leaf == identifier || leaf == appName
-            || leaf == identifier + ".plist" || leaf == identifier + ".binarycookies"
-            || leaf == identifier + ".savedState" || leaf.hasPrefix(identifier + ".")
-        let directFolders = [
-            "Application Support", "Caches", "Containers", "WebKit", "HTTPStorages",
-            "Application Scripts", "Logs", "Cookies", "Preferences", "LaunchAgents",
-            "Saved Application State"
-        ]
-        if directFolders.contains(where: { library.appendingPathComponent($0).standardizedFileURL == parent }) {
-            return nameMatches
-        }
-        if library.appendingPathComponent("Preferences/ByHost").standardizedFileURL == parent {
-            return leaf.hasPrefix(identifier + ".")
-        }
-        if library.appendingPathComponent("Application Support/com.apple.sharedfilelist")
-            .appendingPathComponent("com.apple.LSSharedFileList.ApplicationRecentDocuments")
-            .standardizedFileURL == parent {
-            return leaf.hasPrefix(identifier + ".")
-        }
-        if let cacheRoot = temporaryCacheRoot?.standardizedFileURL, cacheRoot == parent {
-            return leaf == identifier || leaf.hasPrefix(identifier + ".")
-        }
-        return false
+    static func bootoutLaunchAgentIfNeeded(at url: URL) {
+        let launchAgentsDir = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents", isDirectory: true)
+            .standardizedFileURL
+        let standardized = url.standardizedFileURL
+        guard standardized.deletingLastPathComponent() == launchAgentsDir,
+              standardized.pathExtension.lowercased() == "plist" else { return }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = ["bootout", "gui/\(getuid())", standardized.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+        process.waitUntilExit()
     }
 }
 
@@ -346,14 +250,16 @@ private final class UninstallerModel: ObservableObject {
     @Published var chosenFiles: Set<URL> = []
     @Published var expanded: Set<URL> = []
     @Published var loading = false
+    @Published var trashing = false
     @Published var error: String?
+    private var freshlyScanned: Set<URL> = []
 
     /// Load apps for display. Prefers a fresh cache; only falls back to a full
     /// scan when the cache is missing or stale.
     func load() {
         guard !loading else { return }
         if let cached = AppInventoryCache.load(maxAgeSeconds: AppListCacheSetting.seconds) {
-            replace(with: cached)
+            replace(with: cached, markFresh: false)
             return
         }
         scanAndCache()
@@ -370,15 +276,16 @@ private final class UninstallerModel: ObservableObject {
         Task {
             let result = await Task.detached(priority: .userInitiated) { AppInventory.scan() }.value
             AppInventoryCache.save(result)
-            replace(with: result)
+            replace(with: result, markFresh: true)
         }
     }
 
-    private func replace(with apps: [InstalledApp]) {
+    private func replace(with apps: [InstalledApp], markFresh: Bool) {
         self.apps = apps
         selected.removeAll()
         chosenFiles.removeAll()
         expanded.removeAll()
+        freshlyScanned = markFresh ? Set(apps.map(\.url)) : []
         loading = false
     }
 
@@ -388,7 +295,9 @@ private final class UninstallerModel: ObservableObject {
             expanded.remove(app.url)
         } else {
             selected.insert(app.url)
-            for file in app.files { chosenFiles.insert(file.url) }
+            for file in app.files where file.defaultSelected || file.url == app.url {
+                chosenFiles.insert(file.url)
+            }
         }
     }
 
@@ -402,31 +311,68 @@ private final class UninstallerModel: ObservableObject {
         }
     }
 
+    func toggleExpanded(_ app: InstalledApp) {
+        if !expanded.insert(app.url).inserted {
+            expanded.remove(app.url)
+            return
+        }
+        guard !freshlyScanned.contains(app.url) else { return }
+        let hasDuplicateBundleID = app.bundleID.map { id in
+            apps.filter { $0.bundleID == id }.count > 1
+        } ?? false
+        freshlyScanned.insert(app.url)
+        guard !hasDuplicateBundleID else { return }
+
+        let identity = app.identity
+        let appURL = app.url
+        Task {
+            let refreshedFiles = await Task.detached(priority: .userInitiated) {
+                let appBytes = AppRemnantScanner.fileSize(of: appURL)
+                let body = UninstallFile(url: appURL, label: Strings.current(.uninstallAppBody), bytes: appBytes)
+                let remnants = AppRemnantScanner.relatedFiles(for: identity, environment: .live)
+                return [body] + remnants
+            }.value
+            guard let index = self.apps.firstIndex(where: { $0.url == appURL }) else { return }
+            let previousURLs = Set(self.apps[index].files.map(\.url))
+            self.apps[index].files = refreshedFiles
+            if self.selected.contains(appURL) {
+                let newURLs = Set(refreshedFiles.map(\.url))
+                for removed in previousURLs.subtracting(newURLs) {
+                    self.chosenFiles.remove(removed)
+                }
+                for file in refreshedFiles where !previousURLs.contains(file.url) && file.defaultSelected {
+                    self.chosenFiles.insert(file.url)
+                }
+            }
+        }
+    }
+
     func trashSelected() async {
+        guard !trashing else { return }
         let targets = apps.filter { selected.contains($0.url) }
         guard !targets.isEmpty else { return }
-        let files = targets.flatMap { app in
+        let groupedTargets: [(app: InstalledApp, files: [UninstallFile])] = targets.compactMap { app in
             let chosen = app.files.filter { chosenFiles.contains($0.url) }
             // Keep the bundle in place until its associated files pass ownership checks.
-            return (chosen.filter { $0.url != app.url } + chosen.filter { $0.url == app.url })
-                .map { (app, $0) }
+            let ordered = chosen.filter { $0.url != app.url } + chosen.filter { $0.url == app.url }
+            return ordered.isEmpty ? nil : (app, ordered)
         }
-        guard !files.isEmpty else { return }
+        let allFiles = groupedTargets.flatMap { pair in pair.files.map { (pair.app, $0) } }
+        guard !allFiles.isEmpty else { return }
 
-        let targetURLs = Set(targets.map { $0.url.standardizedFileURL })
-        let runningInstances = NSWorkspace.shared.runningApplications.filter {
-            !$0.isTerminated && ($0.bundleURL.map { targetURLs.contains($0.standardizedFileURL) } ?? false)
+        let runningInstances = NSWorkspace.shared.runningApplications.filter { running in
+            targets.contains { AppInventory.isRunningInstance(running, of: $0) }
         }
 
         let alert = NSAlert()
         alert.messageText = Strings.current(.confirmMoveAppsTitle, targets.count)
         alert.informativeText = Strings.current(
             .confirmMoveAppsMessage,
-            files.count,
-            ByteCountFormatter.string(fromByteCount: files.reduce(0) { $0 + $1.1.bytes }, countStyle: .file)
+            allFiles.count,
+            ByteCountFormatter.string(fromByteCount: allFiles.reduce(0) { $0 + $1.1.bytes }, countStyle: .file)
         )
         let paths = NSTextView(frame: NSRect(x: 0, y: 0, width: 480, height: 150))
-        paths.string = files.map { "\($0.1.label) · \($0.1.url.path)" }.joined(separator: "\n")
+        paths.string = allFiles.map { "\($0.1.label) · \($0.1.url.path)" }.joined(separator: "\n")
         paths.isEditable = false
         paths.isSelectable = true
         paths.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
@@ -439,31 +385,60 @@ private final class UninstallerModel: ObservableObject {
         alert.addButton(withTitle: Strings.current(.cancel))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
+        trashing = true
+        defer { trashing = false }
+
         if !runningInstances.isEmpty {
             for instance in runningInstances {
                 instance.terminate()
             }
-            let deadline = Date().addingTimeInterval(1.5)
+            let deadline = Date().addingTimeInterval(3.0)
             while Date() < deadline && !runningInstances.allSatisfy(\.isTerminated) {
                 try? await Task.sleep(nanoseconds: 150_000_000)
             }
         }
 
         var failures: [String] = []
-        for (app, file) in files {
-            if NSWorkspace.shared.runningApplications.contains(where: {
-                !$0.isTerminated && $0.bundleURL?.standardizedFileURL == app.url.standardizedFileURL
-            }) {
+        var workBatch: [(identity: AppIdentity, listedFiles: [UninstallFile], toTrash: [UninstallFile])] = []
+        let currentRunning = NSWorkspace.shared.runningApplications
+        for (app, filesToTrash) in groupedTargets {
+            if currentRunning.contains(where: { AppInventory.isRunningInstance($0, of: app) }) {
                 failures.append(Strings.current(.cancelQuitAppFirst, app.name))
                 continue
             }
-            guard AppInventory.canTrash(file.url, of: app) else {
-                failures.append(Strings.current(.ownershipUnconfirmed, file.url.lastPathComponent))
-                continue
-            }
-            do { try FileManager.default.trashItem(at: file.url, resultingItemURL: nil) }
-            catch { failures.append("\(file.url.lastPathComponent)：\(error.localizedDescription)") }
+            workBatch.append((app.identity, app.files, filesToTrash))
         }
+
+        let trashFailures = await Task.detached(priority: .userInitiated) { () -> [String] in
+            let fm = FileManager.default
+            let environment = AppRemnantEnvironment.live
+            var errors: [String] = []
+            for item in workBatch {
+                for file in item.toTrash {
+                    if !fm.fileExists(atPath: file.url.path) {
+                        continue
+                    }
+                    guard AppRemnantScanner.canTrash(
+                        file.url,
+                        of: item.identity,
+                        listedFiles: item.listedFiles,
+                        environment: environment
+                    ) else {
+                        errors.append(Strings.current(.ownershipUnconfirmed, file.url.lastPathComponent))
+                        continue
+                    }
+                    AppInventory.bootoutLaunchAgentIfNeeded(at: file.url)
+                    do {
+                        try fm.trashItem(at: file.url, resultingItemURL: nil)
+                    } catch {
+                        errors.append("\(file.url.lastPathComponent)：\(error.localizedDescription)")
+                    }
+                }
+            }
+            return errors
+        }.value
+
+        failures.append(contentsOf: trashFailures)
         error = failures.isEmpty ? nil : failures.joined(separator: "\n")
         refresh()
     }
@@ -546,7 +521,7 @@ struct UninstallerPanel: View {
     }
 
     private var canTrash: Bool {
-        !model.selected.isEmpty && !selectedChosenFiles.isEmpty
+        !model.selected.isEmpty && !selectedChosenFiles.isEmpty && !model.trashing
     }
 
     var body: some View {
@@ -753,17 +728,13 @@ struct UninstallerPanel: View {
 
     // MARK: - 列表
     private var list: some View {
-        let runningURLs = Set(
-            NSWorkspace.shared.runningApplications
-                .filter { !$0.isTerminated }
-                .compactMap { $0.bundleURL?.standardizedFileURL }
-        )
+        let runningApps = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }
         return ScrollView {
             LazyVStack(spacing: 8) {
                 ForEach(displayed) { app in
                     UninstallAppRow(
                         app: app,
-                        isRunning: runningURLs.contains(app.url.standardizedFileURL),
+                        isRunning: runningApps.contains { AppInventory.isRunningInstance($0, of: app) },
                         model: model
                     )
                 }
@@ -942,7 +913,7 @@ private struct UninstallAppRow: View {
                 .font(.system(size: 12)).foregroundStyle(p.ink.opacity(0.85))
             Spacer()
             Button(isExpanded ? loc.t(.collapseFiles) : loc.t(.expandFiles)) {
-                if !model.expanded.insert(app.url).inserted { model.expanded.remove(app.url) }
+                model.toggleExpanded(app)
             }
             .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.accent)
         }
@@ -980,7 +951,7 @@ private struct UninstallAppRow: View {
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(on ? p.accent : p.faint, lineWidth: 1.2))
             }
             .buttonStyle(.plain)
-            Text(file.label).font(.system(size: 12)).foregroundStyle(p.ink.opacity(0.88)).frame(width: 100, alignment: .leading)
+            Text(file.label).font(.system(size: 12)).foregroundStyle(p.ink.opacity(0.88)).frame(width: 124, alignment: .leading)
             Text(shortPath(file.url))
                 .font(.system(size: 11, design: .monospaced)).foregroundStyle(p.muted)
                 .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
