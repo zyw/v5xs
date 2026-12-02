@@ -29,12 +29,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         popover.behavior = .transient
+        popover.appearance = store.theme.nsAppearance
         let panelController = NSHostingController(
-            rootView: MonitorPanel(store: store, updates: updates, onOpenSettings: { [weak self] in
-                self?.openSettings()
-            }, onOpenUninstaller: { [weak self] in
-                self?.openUninstaller()
-            }).localized(localization)
+            rootView: ThemedRoot(store: store) {
+                MonitorPanel(
+                    store: self.store,
+                    updates: self.updates,
+                    updateFlow: self.updateFlow,
+                    onOpenSettings: { [weak self] in
+                        self?.openSettings()
+                    },
+                    onOpenUpdateSettings: { [weak self] in
+                        self?.showSettings(section: .update)
+                    },
+                    onOpenUninstaller: { [weak self] in
+                        self?.openUninstaller()
+                    }
+                )
+            }.localized(localization)
         )
         panelController.sizingOptions = [.preferredContentSize]
         popover.contentViewController = panelController
@@ -55,6 +67,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.syncAnimationTimer(paused: paused)
             }
             .store(in: &cancellables)
+        store.$theme
+            .dropFirst()
+            .sink { [weak self] theme in
+                self?.applyAppearance(theme)
+            }
+            .store(in: &cancellables)
         accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: nil,
@@ -71,14 +89,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 defer: false
             )
             window.title = localization.t(.previewTitle)
+            window.appearance = store.theme.nsAppearance
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.contentView = NSHostingView(
-                rootView: MonitorPanel(store: store, updates: updates, onOpenSettings: { [weak self] in
-                    self?.openSettings()
-                }, onOpenUninstaller: { [weak self] in
-                    self?.openUninstaller()
-                })
+                rootView: ThemedRoot(store: store) {
+                    MonitorPanel(
+                        store: self.store,
+                        updates: self.updates,
+                        updateFlow: self.updateFlow,
+                        onOpenSettings: { [weak self] in
+                            self?.openSettings()
+                        },
+                        onOpenUpdateSettings: { [weak self] in
+                            self?.showSettings(section: .update)
+                        },
+                        onOpenUninstaller: { [weak self] in
+                            self?.openUninstaller()
+                        }
+                    )
+                }.localized(localization)
             )
             window.center()
             window.makeKeyAndOrderFront(nil)
@@ -241,6 +271,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let choice = NSMenuItem(title: localization.t(.menuChangeAnimal), action: nil, keyEquivalent: "")
         choice.submenu = animals
         menu.addItem(choice)
+        let themes = NSMenu()
+        for theme in AppTheme.allCases {
+            let item = NSMenuItem(title: theme.displayName(localization), action: #selector(selectTheme(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = theme.rawValue
+            item.state = store.theme == theme ? .on : .off
+            themes.addItem(item)
+        }
+        let themeChoice = NSMenuItem(title: localization.t(.menuTheme), action: nil, keyEquivalent: "")
+        themeChoice.submenu = themes
+        menu.addItem(themeChoice)
+        let appManager = NSMenuItem(title: localization.t(.menuAppManager), action: #selector(openUninstaller), keyEquivalent: "")
+        appManager.target = self
+        menu.addItem(appManager)
         menu.addItem(.separator())
         let login = NSMenuItem(title: localization.t(.menuLoginAtStartup), action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
@@ -275,6 +319,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 同样走 updateIcon：暂停状态下换动物，应继续显示暂停图标，
         // 而不是把暂停状态悄悄「解开」成一张静止的动物图。
         updateIcon()
+    }
+
+    @objc private func selectTheme(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String, let theme = AppTheme(rawValue: name) else { return }
+        store.theme = theme
+    }
+
+    private func applyAppearance(_ theme: AppTheme) {
+        let appearance = theme.nsAppearance
+        popover.appearance = appearance
+        settingsWindow?.appearance = appearance
+        uninstallerWindow?.appearance = appearance
+        previewWindow?.appearance = appearance
     }
 
     @objc private func toggleLogin() {
@@ -321,10 +378,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 写死窗口高度会在内容变多时立刻出现滚动条。这里用 NSHostingController
             // 上报首选尺寸，窗口直接取「内容高度」，默认打开时正好没有滚动条。
             let controller = NSHostingController(
-                rootView: SettingsPanel(store: store, updates: updates,
-                                        localization: localization, flow: updateFlow,
-                                        navigation: settingsNavigation)
-                    .localized(localization)
+                rootView: ThemedRoot(store: store) {
+                    SettingsPanel(store: self.store, updates: self.updates,
+                                  localization: self.localization, flow: self.updateFlow,
+                                  navigation: self.settingsNavigation)
+                }.localized(localization)
             )
             controller.sizingOptions = [.preferredContentSize]
             let content = controller.preferredContentSize
@@ -336,14 +394,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let height = min(contentHeight, max(visible, 520))
 
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 440, height: height),
+                contentRect: NSRect(x: 0, y: 0, width: 620, height: height),
                 styleMask: [.titled, .closable, .resizable],
                 backing: .buffered,
                 defer: false
             )
             // 最小高度取「内容高度」与屏幕可用高度的较小值：内容不溢出时正好没有滚动条，
             // 屏幕太矮时也允许用户把窗口缩小到能放下为止。
-            window.minSize = NSSize(width: 380, height: min(contentHeight, max(visible, 520)))
+            window.minSize = NSSize(width: 560, height: min(contentHeight, max(visible, 520)))
+            window.appearance = store.theme.nsAppearance
             window.title = localization.t(.settingsTitle)
             window.isReleasedWhenClosed = false
             window.delegate = self
@@ -353,7 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return settingsWindow
     }
 
-    private func openUninstaller() {
+    @objc private func openUninstaller() {
         if uninstallerWindow == nil {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 980, height: 780),
@@ -362,10 +421,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 defer: false
             )
             window.title = localization.t(.uninstallerWindowTitle)
+            window.appearance = store.theme.nsAppearance
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.minSize = NSSize(width: 780, height: 560)
-            window.contentView = NSHostingView(rootView: UninstallerPanel().localized(localization))
+            window.contentView = NSHostingView(
+                rootView: ThemedRoot(store: store) {
+                    UninstallerPanel(onTitleChange: { [weak window] title in
+                        window?.title = title
+                    })
+                }.localized(localization)
+            )
             uninstallerWindow = window
             window.center()
         }

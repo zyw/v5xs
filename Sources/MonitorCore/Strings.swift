@@ -18,6 +18,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case rateUpdateEvery, rateDetail
     case animalCat, animalRabbit, animalDog, animalHorse
     case animalTabbing, animalBolt, animalDragon, animalPanda, animalTiger
+    case animalCheetah, animalWolf, animalDeer, animalSquirrel, animalKangaroo, animalSwallow, animalSwimmer
     case animalDinosaur, animalFrog, animalChicken, animalDuck, animalFish
     case netOffline, netWifi, netEthernet, netCellular, netOther
     case softwareUninstall, softwareUninstallArrow, uninstallHint, openUninstallerHint, coresLabel, coresPerfEff, gpuActivity, gpuCoresUnknown, gpuActivityHistory, gpuNotAvailable, totalLabel, freeSpace, diskUsedA11y, readWrite, timeAxis, usageAxis, downloadAxis, uploadAxis, downloadRateA11y, waitingNetwork, networkCurveA11y, uploadRate, refreshRateA11y, cpuTempA11y, cpuTempRatioA11y, camInUse, camIdle, micInUse, micIdle, localAndPeripherals, batteryPercentA11y, chipUnknown, appCacheDaysValue
@@ -56,6 +57,10 @@ public enum StringKey: String, CaseIterable, Sendable {
     case startupItems, launchAtLogin, enabled, disabled
     case sizeLabel, lastUsedLabel, selectAll, deselectAll
     case deleteSelected, confirmDeleteTitle, confirmDeleteMessage
+    case themeLabel, themeForestDark, themeMidnightDark, themeMistLight, themeWarmLight, menuTheme
+    case menuAppManager, appManagerShort, diskUsedPercent, updateBadgeAvailable, updateBadgeReady
+    case runningBadge, relatedFilesBrief, quitAndMoveToTrash, openSystemLoginItems
+    case startupFilterAll, startupDetailTitle, startupPathLabel, startupExecLabel, launchAtLoginHint
 }
 
 public enum Strings {
@@ -209,6 +214,13 @@ public enum Strings {
         .animalDragon: "龙",
         .animalPanda: "熊猫",
         .animalTiger: "老虎",
+        .animalCheetah: "猎豹",
+        .animalWolf: "狼",
+        .animalDeer: "鹿",
+        .animalSquirrel: "松鼠",
+        .animalKangaroo: "袋鼠",
+        .animalSwallow: "燕子",
+        .animalSwimmer: "游泳",
         .animalDog: "狗",
         .animalHorse: "马",
         .animalDinosaur: "恐龙",
@@ -387,6 +399,26 @@ public enum Strings {
         .aboutAppRepo: "Github",
         .aboutHomepage: "个人主页",
         .aboutAuthorGithub: "作者 GitHub",
+        .themeLabel: "主题外观",
+        .themeForestDark: "深林绿（深色）",
+        .themeMidnightDark: "午夜蓝（深色）",
+        .themeMistLight: "晨雾白（浅色）",
+        .themeWarmLight: "暖纸白（浅色）",
+        .menuTheme: "主题外观",
+        .menuAppManager: "软件卸载与启动项…",
+        .appManagerShort: "应用管理",
+        .diskUsedPercent: "已用 %d%%",
+        .updateBadgeAvailable: "有新版本",
+        .updateBadgeReady: "待安装",
+        .runningBadge: "运行中",
+        .relatedFilesBrief: "含 %d 个关联文件",
+        .quitAndMoveToTrash: "退出运行中应用并移除",
+        .openSystemLoginItems: "打开系统设置",
+        .startupFilterAll: "全部",
+        .startupDetailTitle: "启动项详情",
+        .startupPathLabel: "配置文件",
+        .startupExecLabel: "执行路径",
+        .launchAtLoginHint: "登录 macOS 时自动在菜单栏启动 v5xs。",
     ]
 
     static let hant: [StringKey: String] = [
@@ -519,6 +551,13 @@ public enum Strings {
         .animalDragon: "龍",
         .animalPanda: "貓熊",
         .animalTiger: "老虎",
+        .animalCheetah: "獵豹",
+        .animalWolf: "狼",
+        .animalDeer: "鹿",
+        .animalSquirrel: "松鼠",
+        .animalKangaroo: "袋鼠",
+        .animalSwallow: "燕子",
+        .animalSwimmer: "游泳",
         .animalDog: "狗",
         .animalHorse: "馬",
         .animalDinosaur: "恐龍",
@@ -697,6 +736,26 @@ public enum Strings {
         .aboutAppRepo: "Github",
         .aboutHomepage: "個人首頁",
         .aboutAuthorGithub: "作者 GitHub",
+        .themeLabel: "主題外觀",
+        .themeForestDark: "深林綠（深色）",
+        .themeMidnightDark: "午夜藍（深色）",
+        .themeMistLight: "晨霧白（淺色）",
+        .themeWarmLight: "暖紙白（淺色）",
+        .menuTheme: "主題外觀",
+        .menuAppManager: "軟體解除安裝與啟動項…",
+        .appManagerShort: "應用管理",
+        .diskUsedPercent: "已用 %d%%",
+        .updateBadgeAvailable: "有新版本",
+        .updateBadgeReady: "待安裝",
+        .runningBadge: "執行中",
+        .relatedFilesBrief: "含 %d 個關聯檔案",
+        .quitAndMoveToTrash: "結束執行中應用並移除",
+        .openSystemLoginItems: "開啟系統設定",
+        .startupFilterAll: "全部",
+        .startupDetailTitle: "啟動項詳情",
+        .startupPathLabel: "設定檔",
+        .startupExecLabel: "執行路徑",
+        .launchAtLoginHint: "登入 macOS 時自動在選單列啟動 v5xs。",
     ]
 
     static let en: [StringKey: String] = [
@@ -829,6 +888,13 @@ public enum Strings {
         .animalDragon: "Dragon",
         .animalPanda: "Panda",
         .animalTiger: "Tiger",
+        .animalCheetah: "Cheetah",
+        .animalWolf: "Wolf",
+        .animalDeer: "Deer",
+        .animalSquirrel: "Squirrel",
+        .animalKangaroo: "Kangaroo",
+        .animalSwallow: "Swallow",
+        .animalSwimmer: "Swimmer",
         .animalDog: "Dog",
         .animalHorse: "Horse",
         .animalDinosaur: "Dinosaur",
@@ -1007,5 +1073,25 @@ public enum Strings {
         .aboutAppRepo: "Github",
         .aboutHomepage: "Homepage",
         .aboutAuthorGithub: "Author on GitHub",
+        .themeLabel: "Theme",
+        .themeForestDark: "Forest (Dark)",
+        .themeMidnightDark: "Midnight (Dark)",
+        .themeMistLight: "Mist (Light)",
+        .themeWarmLight: "Warm Paper (Light)",
+        .menuTheme: "Theme",
+        .menuAppManager: "Uninstaller & Startup…",
+        .appManagerShort: "Apps",
+        .diskUsedPercent: "%d%% used",
+        .updateBadgeAvailable: "Update",
+        .updateBadgeReady: "Install",
+        .runningBadge: "Running",
+        .relatedFilesBrief: "%d related files",
+        .quitAndMoveToTrash: "Quit Running Apps & Trash",
+        .openSystemLoginItems: "Open System Settings",
+        .startupFilterAll: "All",
+        .startupDetailTitle: "Startup Item Details",
+        .startupPathLabel: "Plist Path",
+        .startupExecLabel: "Executable",
+        .launchAtLoginHint: "Automatically start v5xs in the menu bar at login.",
     ]
 }

@@ -264,7 +264,7 @@ public final class SystemSampler {
         return (SMCTemperatures.cpu(from: readings), SMCTemperatures.gpu(from: readings))
     }
 
-    public static func processes() -> [ProcessReading] {
+    public static func processes(sortByCPU: Bool = false) -> [ProcessReading] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/ps")
         process.arguments = ["-A", "-o", "pid=,pcpu=,rss=,lstart=,comm="]
@@ -277,7 +277,7 @@ public final class SystemSampler {
         guard process.terminationStatus == 0,
               let text = String(data: data, encoding: .utf8) else { return [] }
         return text.split(separator: "\n").compactMap { ProcessReading.parse(String($0)) }
-        .sorted { $0.memoryBytes > $1.memoryBytes }
+        .sorted { sortByCPU ? ($0.cpuPercent > $1.cpuPercent) : ($0.memoryBytes > $1.memoryBytes) }
         .prefix(5)
         .map { $0 }
     }

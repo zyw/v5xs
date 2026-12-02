@@ -127,7 +127,7 @@ struct UpdateSection: View {
             Text(updates.isEnabled ? loc.t(.updateIdle) : loc.t(.updateNotConfigured))
                 .foregroundStyle(.secondary)
         case .checking:
-            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
+            ProgressView().controlSize(.mini)
             Text(loc.t(.updateChecking)).foregroundStyle(.secondary)
         case .upToDate:
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)

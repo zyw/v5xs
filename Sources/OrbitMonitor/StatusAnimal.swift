@@ -121,6 +121,14 @@ enum StatusAnimal {
         case .tiger:
             Sheet(name: "tiger", frameHeight: 77,
                   frameOffsets: [0, 149, 320, 486, 642, 792])
+        // 以下为 AI 生成后经 scripts/process-sprite-sheet.py 整理的等宽帧。
+        case .cheetah: Sheet(name: "cheetah", frameWidth: 203, frameHeight: 77, count: 6)
+        case .wolf: Sheet(name: "wolf", frameWidth: 141, frameHeight: 77, count: 6)
+        case .deer: Sheet(name: "deer", frameWidth: 75, frameHeight: 77, count: 6)
+        case .squirrel: Sheet(name: "squirrel", frameWidth: 112, frameHeight: 77, count: 5)
+        case .kangaroo: Sheet(name: "kangaroo", frameWidth: 110, frameHeight: 77, count: 5)
+        case .swallow: Sheet(name: "swallow", frameWidth: 55, frameHeight: 77, count: 6)
+        case .swimmer: Sheet(name: "swimmer", frameWidth: 94, frameHeight: 77, count: 5)
         }
     }
 

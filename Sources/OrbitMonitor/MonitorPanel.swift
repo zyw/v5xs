@@ -3,30 +3,27 @@ import Charts
 import MonitorCore
 import SwiftUI
 
-private enum Palette {
-    static let background = Color(red: 0.12, green: 0.16, blue: 0.15)
-    static let card = Color(red: 0.17, green: 0.22, blue: 0.19)
-    static let mint = Color(red: 0.57, green: 0.86, blue: 0.72)
-    static let blue = Color(red: 0.52, green: 0.75, blue: 0.92)
-    static let amber = Color(red: 0.96, green: 0.78, blue: 0.52)
-    static let muted = Color(red: 0.64, green: 0.71, blue: 0.67)
-    /// 进程榜正文用的暗色：比 muted 明显下沉，避免列表在深色卡片上过于抢眼，
-    /// 但仍与卡片底色保持 4.66:1 对比度（WCAG AA 小字下限），不至于看不清。
-    static let dim = Color(red: 0.58, green: 0.64, blue: 0.61)
-    /// 鼠标经过进程行时的行底色（叠加在卡片上的一点提亮）。
-    static let rowHover = Color.white.opacity(0.07)
-}
-
 struct MonitorPanel: View {
     @ObservedObject var store: MonitorStore
     @ObservedObject var updates: UpdateChecker
+    @ObservedObject var updateFlow: UpdateFlow
     @Environment(\.localization) private var loc
+    @Environment(\.appTheme) private var theme
     let onOpenSettings: () -> Void
+    let onOpenUpdateSettings: () -> Void
     let onOpenUninstaller: () -> Void
     @State private var headerHovering = false
     private var chartPoints: [NetworkPoint] {
         let start = Date().addingTimeInterval(-60)
         return store.networkHistory.filter { $0.time >= start }
+    }
+
+    private var p: ThemePalette { theme.palette }
+
+    private var hasAvailableUpdate: Bool {
+        if updateFlow.isReadyToRestart { return true }
+        if case .available = updates.state { return true }
+        return false
     }
 
     var body: some View {
@@ -47,16 +44,37 @@ struct MonitorPanel: View {
             batteryCard
             privacyStrip
             processCard
-            HStack {
+            HStack(spacing: 6) {
                 Button(loc.t(.settings), action: onOpenSettings)
+                    .foregroundStyle(p.ink)
+                if hasAvailableUpdate {
+                    Button(action: onOpenUpdateSettings) {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(updateFlow.isReadyToRestart ? p.accent : p.amber)
+                                .frame(width: 6, height: 6)
+                            Text(loc.t(updateFlow.isReadyToRestart ? .updateBadgeReady : .updateBadgeAvailable))
+                                .font(.system(size: 9.5, weight: .semibold))
+                        }
+                        .foregroundStyle(updateFlow.isReadyToRestart ? p.accent : p.amber)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            (updateFlow.isReadyToRestart ? p.accent : p.amber).opacity(0.14),
+                            in: Capsule()
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
                 Spacer()
                 // 版本号与刷新频率都会变，用 %@ 占位让各语言自行排版。
                 Text(loc.t(.footerFormat,
                            updates.currentVersionText,
                            store.refreshRate.shortDescription))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(p.muted)
                 Spacer()
                 Button(loc.t(.quit)) { NSApp.terminate(nil) }
+                    .foregroundStyle(p.ink)
             }
             .font(.system(size: 10))
             .buttonStyle(.plain)
@@ -64,22 +82,42 @@ struct MonitorPanel: View {
         }
         .padding(10)
         .frame(width: 430, alignment: .top)
-        .background(Palette.background)
-        .preferredColorScheme(.dark)
+        .foregroundStyle(p.ink)
+        .background(p.background)
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "sun.max.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Palette.amber)
-                Text(store.healthScore.map(String.init) ?? "—")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                Text(store.healthScore.map(HealthScore.label(for:)) ?? loc.t(.healthCollecting))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.muted)
+            HStack(alignment: .center, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: healthSymbol(for: store.healthScore))
+                        .font(.system(size: 22))
+                        .foregroundStyle(healthColor(for: store.healthScore))
+                    Text(store.healthScore.map(String.init) ?? "—")
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                    Text(store.healthScore.map(HealthScore.label(for:)) ?? loc.t(.healthCollecting))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(p.muted)
+                }
                 Spacer()
+                Button(action: onOpenUninstaller) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(loc.t(.appManagerShort))
+                            .font(.system(size: 10, weight: .semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 8.5, weight: .bold))
+                    }
+                    .foregroundStyle(headerHovering ? p.accentOnFill : p.accent)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(
+                        headerHovering ? p.accent : p.accent.opacity(0.14),
+                        in: Capsule()
+                    )
+                }
+                .buttonStyle(.plain)
             }
             HStack(spacing: 5) {
                 badge(store.chipName ?? loc.t(.chipUnknown))
@@ -94,22 +132,11 @@ struct MonitorPanel: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(11)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: 13))
+        .background(p.card, in: RoundedRectangle(cornerRadius: 13))
         .overlay(
             RoundedRectangle(cornerRadius: 13)
-                .strokeBorder(headerHovering ? Palette.mint.opacity(0.55) : .clear, lineWidth: 1)
+                .strokeBorder(headerHovering ? p.accent.opacity(0.55) : p.line.opacity(theme.isDark ? 0 : 0.6), lineWidth: 1)
         )
-        .overlay(alignment: .topTrailing) {
-            if headerHovering {
-                Text(loc.t(.softwareUninstallArrow))
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Palette.mint)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(Palette.background.opacity(0.82), in: Capsule())
-                    .padding(8)
-                    .transition(.opacity)
-            }
-        }
         .contentShape(RoundedRectangle(cornerRadius: 13))
         .onTapGesture { onOpenUninstaller() }
         .onHover { hovering in
@@ -123,9 +150,9 @@ struct MonitorPanel: View {
 
     private func badge(_ text: String) -> some View {
         Text(text).font(.system(size: 9, weight: .medium))
-            .foregroundStyle(.white.opacity(0.78))
+            .foregroundStyle(p.badgeFg)
             .padding(.horizontal, 6).padding(.vertical, 3)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+            .background(p.badgeBg, in: RoundedRectangle(cornerRadius: 5))
     }
 
     private var cpuCard: some View {
@@ -135,7 +162,7 @@ struct MonitorPanel: View {
             Chart(store.cpuHistory.suffix(60)) { point in
                 LineMark(x: .value(loc.t(.timeAxis), point.time),
                          y: .value(loc.t(.usageAxis), point.value))
-                    .foregroundStyle(Palette.mint)
+                    .foregroundStyle(p.accent)
                     .interpolationMethod(.catmullRom)
             }
             .chartYScale(domain: 0...100)
@@ -162,7 +189,7 @@ struct MonitorPanel: View {
                 Chart(store.gpuHistory) { point in
                     LineMark(x: .value(loc.t(.timeAxis), point.time),
                              y: .value(loc.t(.usageAxis), point.value))
-                        .foregroundStyle(Palette.blue)
+                        .foregroundStyle(p.blue)
                 }
                 .chartYScale(domain: 0...100)
                 .chartXAxis(.hidden)
@@ -172,24 +199,28 @@ struct MonitorPanel: View {
             } else {
                 Text(loc.t(.gpuNotAvailable))
                     .font(.system(size: 9))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(p.muted)
                     .frame(maxWidth: .infinity, minHeight: 21, alignment: .bottomLeading)
                     .lineLimit(2)
             }
         }
     }
 
+    private var memoryFraction: Double {
+        min(Double(store.memoryUsed ?? 0) / Double(max(store.machine.memoryBytes, 1)), 1)
+    }
+
     private var memoryCard: some View {
         MetricCard(title: loc.t(.memory), accessory: "") {
             Text(store.memoryUsed.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .memory) } ?? "—")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
-            ProgressView(value: min(Double(store.memoryUsed ?? 0) / Double(max(store.machine.memoryBytes, 1)), 1))
-                .tint(Palette.mint)
+            ProgressView(value: memoryFraction)
+                .tint(usageColor(fraction: memoryFraction, normal: p.accent))
                 .controlSize(.mini)
             Text(loc.t(.totalLabel,
                         ByteCountFormatter.string(fromByteCount: Int64(store.machine.memoryBytes), countStyle: .memory)))
                 .font(.system(size: 9))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(p.muted)
         }
     }
 
@@ -200,15 +231,21 @@ struct MonitorPanel: View {
             Text(store.diskAvailable.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "—")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
             ProgressView(value: diskUsedFraction)
-                .tint(Palette.blue)
+                .tint(usageColor(fraction: diskUsedFraction, normal: p.blue))
                 .controlSize(.mini)
                 .accessibilityLabel(loc.t(.diskUsedA11y))
                 .accessibilityValue("\(Int(diskUsedFraction * 100))%")
-            Text(loc.t(.readWrite, rate(store.diskRead), rate(store.diskWrite)))
-                .font(.system(size: 9))
-                .foregroundStyle(Palette.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            HStack(spacing: 4) {
+                Text(loc.t(.readWrite, rate(store.diskRead), rate(store.diskWrite)))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 2)
+                Text(loc.t(.diskUsedPercent, Int((diskUsedFraction * 100).rounded())))
+                    .foregroundStyle(usageColor(fraction: diskUsedFraction, normal: p.muted))
+                    .lineLimit(1)
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(p.muted)
         }
     }
 
@@ -220,8 +257,8 @@ struct MonitorPanel: View {
     private var networkCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Image(systemName: "globe").foregroundStyle(Palette.blue)
-                Text(loc.t(.network)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                Image(systemName: "globe").foregroundStyle(p.blue)
+                Text(loc.t(.network)).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted)
                 Spacer()
                 badge(store.networkType)
             }
@@ -233,17 +270,17 @@ struct MonitorPanel: View {
             if chartPoints.isEmpty {
                 Text(loc.t(.waitingNetwork))
                     .font(.system(size: 9))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(p.muted)
                     .frame(maxWidth: .infinity, minHeight: 30)
             } else {
                 Chart {
                     ForEach(chartPoints) { point in
                         LineMark(x: .value(loc.t(.timeAxis), point.time),
                                  y: .value(loc.t(.downloadAxis), point.download))
-                            .foregroundStyle(Palette.mint)
+                            .foregroundStyle(p.accent)
                         LineMark(x: .value(loc.t(.timeAxis), point.time),
                                  y: .value(loc.t(.uploadAxis), point.upload))
-                            .foregroundStyle(Palette.blue)
+                            .foregroundStyle(p.blue)
                     }
                 }
                 .chartYScale(domain: .automatic(includesZero: true))
@@ -256,15 +293,21 @@ struct MonitorPanel: View {
                 Text(loc.t(.uploadRate, rate(store.upload)))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Spacer()
-                // 刷新频率已移到设置页统一配置；这里只做状态展示，
-                // 避免同一设置出现两个入口、两处状态可能不同步。
-                Text(loc.t(.footerFormat, loc.t(.refresh), store.refreshRate.title))
-                    .lineLimit(1)
-                    .help(loc.t(.refreshRateA11y))
+                Spacer(minLength: 4)
+                HStack(spacing: 6) {
+                    HStack(spacing: 3) {
+                        Circle().fill(p.accent).frame(width: 5, height: 5)
+                        Text(loc.t(.download))
+                    }
+                    HStack(spacing: 3) {
+                        Circle().fill(p.blue).frame(width: 5, height: 5)
+                        Text(loc.t(.upload))
+                    }
+                }
+                .lineLimit(1)
             }
             .font(.system(size: 9))
-            .foregroundStyle(Palette.muted)
+            .foregroundStyle(p.muted)
         }
         .frame(maxWidth: .infinity, minHeight: 98, alignment: .topLeading)
         .panel()
@@ -273,8 +316,8 @@ struct MonitorPanel: View {
     private var thermalCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Image(systemName: "thermometer.medium").foregroundStyle(Palette.mint)
-                Text(loc.t(.temperature)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                Image(systemName: "thermometer.medium").foregroundStyle(tempColor(celsius: store.cpuTemperature))
+                Text(loc.t(.temperature)).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted)
                 Spacer()
                 badge(store.thermalDescription)
             }
@@ -282,7 +325,7 @@ struct MonitorPanel: View {
                 .font(.system(size: 22, weight: .bold, design: .rounded))
                 .accessibilityLabel(loc.t(.cpuTempA11y, temperature(store.cpuTemperature)))
             ProgressView(value: min(max((store.cpuTemperature ?? 0) / 110, 0), 1))
-                .tint(Palette.mint)
+                .tint(tempColor(celsius: store.cpuTemperature))
                 .controlSize(.mini)
                 .frame(height: 30)
                 .accessibilityLabel(loc.t(.cpuTempRatioA11y))
@@ -290,7 +333,7 @@ struct MonitorPanel: View {
             Text(loc.t(.footerFormat, loc.t(.gpu, temperature(store.gpuTemperature)),
                         store.chipName ?? loc.t(.notAvailable)))
                 .font(.system(size: 9))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(p.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -298,59 +341,71 @@ struct MonitorPanel: View {
         .panel()
     }
 
-    /// 隐私条（方向三）：摄像头 / 麦克风占用状态，夹在「电量」与「高占用进程」之间。
+    /// 隐私条：摄像头 / 麦克风占用状态，夹在「电量」与「高占用进程」之间。
     private var privacyStrip: some View {
         HStack(spacing: 10) {
             Image(systemName: "hand.raised.fill")
                 .font(.system(size: 14))
-                .foregroundStyle(Palette.mint)
+                .foregroundStyle(p.accent)
                 .frame(width: 30, height: 30)
-                .background(Palette.mint.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                .background(p.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Circle().fill(store.camInUse ? Palette.blue : Color.white.opacity(0.22)).frame(width: 7, height: 7)
-                    Text(loc.t(.privacyCamera)).font(.system(size: 11, weight: .semibold)).foregroundStyle(store.camInUse ? Palette.blue : Palette.muted)
+                HStack(spacing: 6) {
+                    Circle().fill(store.camInUse ? p.blue : p.ringTrack).frame(width: 7, height: 7)
+                    Text(loc.t(.privacyCamera))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(store.camInUse ? p.blue : p.muted)
                 }
                 Text(store.camInUse ? (store.camProcess ?? loc.t(.privacyInUseByOther)) : loc.t(.privacyIdle))
-                    .font(.system(size: 9)).foregroundStyle(Palette.muted)
+                    .font(.system(size: 9))
+                    .foregroundStyle(store.camInUse ? p.ink : p.muted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1, height: 30)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Rectangle().fill(p.line).frame(width: 1, height: 30)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Circle().fill(store.micInUse ? Palette.amber : Color.white.opacity(0.22)).frame(width: 7, height: 7)
-                    Text(loc.t(.privacyMicrophone)).font(.system(size: 11, weight: .semibold)).foregroundStyle(store.micInUse ? Palette.amber : Palette.muted)
+                HStack(spacing: 6) {
+                    Circle().fill(store.micInUse ? p.amber : p.ringTrack).frame(width: 7, height: 7)
+                    Text(loc.t(.privacyMicrophone))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(store.micInUse ? p.amber : p.muted)
                 }
                 Text(store.micInUse ? (store.micProcess ?? loc.t(.privacyInUseByOther)) : loc.t(.privacyIdle))
-                    .font(.system(size: 9)).foregroundStyle(Palette.muted)
+                    .font(.system(size: 9))
+                    .foregroundStyle(store.micInUse ? p.ink : p.muted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(loc.t(store.camInUse ? .camInUse : .camIdle)).foregroundStyle(store.camInUse ? Palette.blue : Palette.muted)
-                Text(loc.t(store.micInUse ? .micInUse : .micIdle)).foregroundStyle(store.micInUse ? Palette.amber : Palette.muted)
-            }
-            .font(.system(size: 10, weight: .semibold))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(11)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(theme.isDark ? .clear : p.line.opacity(0.6), lineWidth: 1)
+        )
     }
+
     private var batteryCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(loc.t(.battery)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                Text(loc.t(.battery)).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted)
                 Spacer()
                 Text(loc.t(.localAndPeripherals))
                     .font(.system(size: 9))
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(p.muted)
             }
-            Divider().overlay(.white.opacity(0.1))
+            Divider().overlay(p.line)
             // 垂直居中：两个电量环与左侧 MacBook 区块按中心线对齐，
             // 间距固定 14pt，避免环体缩小后挤在一起。
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("MacBook").font(.system(size: 10)).foregroundStyle(Palette.muted)
+                    Text("MacBook").font(.system(size: 10)).foregroundStyle(p.muted)
                     Text(store.batteryPercentage.map { "\($0)%" } ?? loc.t(.notAvailable))
                         .font(.system(size: 22, weight: .bold, design: .rounded))
-                    Text(store.batteryStatus).font(.system(size: 9)).foregroundStyle(Palette.muted)
+                        .foregroundStyle(batteryColor(percent: store.batteryPercentage, fallback: p.ink))
+                    Text(store.batteryStatus).font(.system(size: 9)).foregroundStyle(p.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Divider().frame(height: 44)
@@ -382,24 +437,42 @@ struct MonitorPanel: View {
             HStack(spacing: 5) {
                 Text(loc.t(.highUsageProcesses)).font(.system(size: 11, weight: .semibold))
                 Spacer()
-                Text(loc.t(.memoryColumn)).frame(width: 70, alignment: .trailing)
-                Text(loc.t(.cpuColumn)).frame(width: 48, alignment: .trailing)
+                Button {
+                    store.refreshProcesses(sortBy: .memory)
+                } label: {
+                    Text(loc.t(.memoryColumn) + (store.processSort == .memory ? " ↓" : ""))
+                        .foregroundStyle(store.processSort == .memory ? p.accent : p.muted)
+                        .fontWeight(store.processSort == .memory ? .semibold : .regular)
+                        .frame(width: 70, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button {
+                    store.refreshProcesses(sortBy: .cpu)
+                } label: {
+                    Text(loc.t(.cpuColumn) + (store.processSort == .cpu ? " ↓" : ""))
+                        .foregroundStyle(store.processSort == .cpu ? p.accent : p.muted)
+                        .fontWeight(store.processSort == .cpu ? .semibold : .regular)
+                        .frame(width: 48, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 Button { store.refreshProcesses() } label: {
                     Image(systemName: "arrow.clockwise")
                 }
                     .font(.system(size: 9))
                     .buttonStyle(.plain)
-                    .foregroundStyle(Palette.mint)
+                    .foregroundStyle(p.accent)
                     .frame(width: 22)
                     .accessibilityLabel(loc.t(.refreshProcessList))
             }
             .font(.system(size: 9))
-            .foregroundStyle(Palette.muted)
+            .foregroundStyle(p.muted)
             .padding(.horizontal, 5)
             if store.processes.isEmpty {
                 Text(loc.t(.processListUnavailable))
                     .font(.system(size: 10))
-                    .foregroundStyle(Palette.dim)
+                    .foregroundStyle(p.dim)
                     .padding(.horizontal, 5)
             }
             ForEach(store.processes) { process in
@@ -418,6 +491,39 @@ struct MonitorPanel: View {
         celsius.map { "\(Int($0.rounded()))°C" } ?? "—"
     }
 
+    private func usageColor(fraction: Double, normal: Color) -> Color {
+        if fraction >= 0.90 { return p.danger }
+        if fraction >= 0.75 { return p.amber }
+        return normal
+    }
+
+    private func tempColor(celsius: Double?) -> Color {
+        guard let celsius else { return p.accent }
+        if celsius >= 85 { return p.danger }
+        if celsius >= 70 { return p.amber }
+        return p.accent
+    }
+
+    private func batteryColor(percent: Int?, fallback: Color) -> Color {
+        guard let percent else { return fallback }
+        if percent <= 20 { return p.danger }
+        if percent <= 35 { return p.amber }
+        return fallback
+    }
+
+    private func healthSymbol(for score: Int?) -> String {
+        guard let score else { return "sun.max.fill" }
+        if score >= 80 { return "sun.max.fill" }
+        if score >= 60 { return "sun.haze.fill" }
+        return "exclamationmark.triangle.fill"
+    }
+
+    private func healthColor(for score: Int?) -> Color {
+        guard let score else { return p.amber }
+        if score >= 80 { return p.accent }
+        if score >= 60 { return p.amber }
+        return p.danger
+    }
 }
 
 private struct MetricCard<Content: View>: View {
@@ -425,20 +531,22 @@ private struct MetricCard<Content: View>: View {
     let accessory: String
     var symbol: String? = nil
     @ViewBuilder let content: Content
+    @Environment(\.appTheme) private var theme
 
     var body: some View {
+        let p = theme.palette
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: 11))
-                        .foregroundStyle(Palette.blue)
+                        .foregroundStyle(p.blue)
                 }
-                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.muted)
                 Spacer(minLength: 1)
                 Text(accessory)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(Palette.mint)
+                    .foregroundStyle(p.accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
@@ -459,25 +567,35 @@ private struct BatteryRing: View {
     private let diameter: CGFloat = 34
     private let lineWidth: CGFloat = 4
     @Environment(\.localization) private var loc
+    @Environment(\.appTheme) private var theme
+
+    private var ringColor: Color {
+        let p = theme.palette
+        guard let percentage else { return p.accent }
+        if percentage <= 15 { return p.danger }
+        if percentage <= 30 { return p.amber }
+        return p.accent
+    }
 
     var body: some View {
+        let p = theme.palette
         VStack(spacing: 2) {
             ZStack {
-                Circle().stroke(.white.opacity(0.12), lineWidth: lineWidth)
+                Circle().stroke(p.ringTrack, lineWidth: lineWidth)
                 if let percentage {
                     Circle()
                         .trim(from: 0, to: CGFloat(percentage) / 100)
-                        .stroke(Palette.mint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .stroke(ringColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
                 Image(systemName: symbol)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(p.ink.opacity(0.82))
             }
             .frame(width: diameter, height: diameter)
             Text("\(name) \(percentage.map { "\($0)%" } ?? loc.t(.notAvailable))")
                 .font(.system(size: 9))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(p.muted)
                 .fixedSize()
         }
         .accessibilityElement(children: .ignore)
@@ -492,20 +610,25 @@ private struct ProcessRow: View {
     let onAction: () -> Void
     @State private var hovering = false
     @Environment(\.localization) private var loc
+    @Environment(\.appTheme) private var theme
 
     /// CPU 超过阈值时才用琥珀色提醒；其余连同进程名一起走暗色，整体压低亮度。
-    private var cpuColor: Color { process.cpuPercent > 50 ? Palette.amber : Palette.dim }
+    private var cpuColor: Color {
+        let p = theme.palette
+        return process.cpuPercent > 50 ? p.amber : p.dim
+    }
 
     var body: some View {
+        let p = theme.palette
         HStack(spacing: 5) {
             Text(process.name)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .foregroundStyle(hovering ? Palette.mint : Palette.dim)
+                .foregroundStyle(hovering ? p.accent : p.dim)
             Spacer(minLength: 4)
             Text(ByteCountFormatter.string(fromByteCount: Int64(process.memoryBytes), countStyle: .memory))
                 .frame(width: 70, alignment: .trailing)
-                .foregroundStyle(Palette.dim)
+                .foregroundStyle(p.dim)
             Text(String(format: "%.1f%%", process.cpuPercent))
                 .frame(width: 48, alignment: .trailing)
                 .foregroundStyle(cpuColor)
@@ -532,7 +655,7 @@ private struct ProcessRow: View {
             .menuIndicator(.hidden)
             .frame(width: 22)
             // 悬停时才点亮操作入口；非悬停保持克制，避免整列图标抢视线。
-            .foregroundStyle(hovering ? Palette.mint : Palette.dim)
+            .foregroundStyle(hovering ? p.accent : p.dim)
             .opacity(hovering ? 1 : 0.7)
             .accessibilityLabel(loc.t(.processMenuLabel, process.name))
         }
@@ -542,7 +665,7 @@ private struct ProcessRow: View {
         // 悬停高亮：整行铺满可命中区域，避免只有文字部分响应鼠标。
         .background(
             RoundedRectangle(cornerRadius: 5)
-                .fill(hovering ? Palette.rowHover : Color.clear)
+                .fill(hovering ? p.rowHover : Color.clear)
         )
         .contentShape(RoundedRectangle(cornerRadius: 5))
         .onHover { inside in
@@ -552,10 +675,24 @@ private struct ProcessRow: View {
     }
 }
 
+private struct PanelCardModifier: ViewModifier {
+    @Environment(\.appTheme) private var theme
+
+    func body(content: Content) -> some View {
+        let p = theme.palette
+        content
+            .padding(9)
+            .background(p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(theme.isDark ? .clear : p.line.opacity(0.6), lineWidth: 1)
+            )
+    }
+}
+
 private extension View {
     func panel() -> some View {
-        self.padding(9)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
+        modifier(PanelCardModifier())
     }
 }
 
@@ -611,6 +748,7 @@ struct SettingsPanel: View {
     /// 当前选中的分区。由外部持有（ObservableObject），
     /// 这样「检查更新」可以从菜单直接跳到「更新」页，切换侧栏也能立即重绘。
     @ObservedObject var navigation: SettingsNavigation
+    @State private var launchAtLoginError: String?
 
     private var cacheDays: Int { Int(store.appCacheDays.rounded()) }
 
@@ -654,18 +792,59 @@ struct SettingsPanel: View {
 
     private var generalPage: some View {
         Form {
-            Picker(localization.t(.menuBarAnimal), selection: $store.animal) {
-                // 显示本地化名称，tag 仍然是持久化标识
-                ForEach(Animal.allCases) { animal in
-                    Text(animal.displayName).tag(animal)
+            Section {
+                Picker(localization.t(.menuBarAnimal), selection: $store.animal) {
+                    // 显示本地化名称，tag 仍然是持久化标识
+                    ForEach(Animal.allCases) { animal in
+                        Text(animal.displayName).tag(animal)
+                    }
                 }
+                Toggle(localization.t(.pauseAnimation), isOn: $store.animationPaused)
+                Text(localization.t(.pauseAnimationHint))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            Toggle(localization.t(.pauseAnimation), isOn: $store.animationPaused)
-            Text(localization.t(.pauseAnimationHint))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+
+            Section {
+                Toggle(localization.t(.launchAtLogin), isOn: Binding(
+                    get: { store.launchAtLogin },
+                    set: { enabled in
+                        do {
+                            try store.setLaunchAtLogin(enabled)
+                        } catch {
+                            launchAtLoginError = localization.t(.cannotChangeLogin, error.localizedDescription)
+                        }
+                    }
+                ))
+                Text(localization.t(.launchAtLoginHint))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section(localization.t(.themeLabel)) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(AppTheme.allCases) { item in
+                        ThemeOptionCard(
+                            theme: item,
+                            title: item.displayName(localization),
+                            isSelected: store.theme == item
+                        ) {
+                            store.theme = item
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
         }
         .formStyle(.grouped)
+        .alert(localization.t(.operationFailed), isPresented: Binding(
+            get: { launchAtLoginError != nil },
+            set: { if !$0 { launchAtLoginError = nil } }
+        )) {
+            Button(localization.t(.ok)) { launchAtLoginError = nil }
+        } message: {
+            Text(launchAtLoginError ?? "")
+        }
     }
 
     private var monitoringPage: some View {
@@ -807,5 +986,50 @@ private struct SidebarRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+private struct ThemeOptionCard: View {
+    let theme: AppTheme
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let p = theme.palette
+        Button(action: action) {
+            HStack(spacing: 8) {
+                HStack(spacing: -4) {
+                    ForEach(Array(theme.swatchColors.enumerated()), id: \.offset) { _, color in
+                        Circle()
+                            .fill(color)
+                            .frame(width: 14, height: 14)
+                            .overlay(Circle().stroke(p.line, lineWidth: 1))
+                    }
+                }
+                Text(title)
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(p.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 2)
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(p.accent)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(p.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(isSelected ? p.accent : (hovering ? p.muted : p.line), lineWidth: isSelected ? 2 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
     }
 }

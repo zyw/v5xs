@@ -293,8 +293,12 @@ private enum StartupCache {
     }
 }
 
+enum StartupFilter: String, CaseIterable, Sendable {
+    case all, enabled, needsPermission
+}
+
 @MainActor
-private final class StartupModel: ObservableObject {
+final class StartupModel: ObservableObject {
     @Published var items: [StartupItem] = []
     @Published var loading = false
     @Published var error: String?
@@ -346,7 +350,7 @@ private final class StartupModel: ObservableObject {
     }
 
     /// 按来源分组
-    func grouped() -> [(String, [StartupItem])] {
+    func grouped() -> [(StartupItem.Source, String, [StartupItem])] {
         let order: [StartupItem.Source] = [.loginItem, .userAgent, .systemAgent, .daemon]
         let labels: [StartupItem.Source: String] = [
             .loginItem: Strings.current(.startupKindLoginItem),
@@ -354,11 +358,11 @@ private final class StartupModel: ObservableObject {
             .systemAgent: Strings.current(.startupKindSystemAgent),
             .daemon: Strings.current(.startupKindDaemon)
         ]
-        var result: [(String, [StartupItem])] = []
+        var result: [(StartupItem.Source, String, [StartupItem])] = []
         for src in order {
             let group = items.filter { $0.source == src }
             if !group.isEmpty {
-                result.append((labels[src] ?? "", group))
+                result.append((src, labels[src] ?? "", group))
             }
         }
         return result
@@ -370,85 +374,59 @@ private final class StartupModel: ObservableObject {
 
 /// 启动项界面：按来源分组（用户登录项 / 用户代理 / 系统代理 / 守护进程）。
 struct StartupItemsPanel: View {
-    @StateObject private var model = StartupModel()
-    @State private var query = ""
-    @State private var refreshSucceeded = false
+    @ObservedObject var model: StartupModel
+    @Binding var query: String
+    @Binding var filter: StartupFilter
+    var searchFocused: FocusState<Bool>.Binding
+    @Environment(\.appTheme) private var theme
+    @Environment(\.localization) private var loc
+
+    private var p: ThemePalette { theme.palette }
 
     var body: some View {
         VStack(spacing: 0) {
             dashboard
+            Divider().overlay(p.line)
             list
             footer
         }
-        .frame(minWidth: 760, minHeight: 560)
-        .background(UninstallStyle.background)
-        .foregroundStyle(UninstallStyle.ink)
-        .preferredColorScheme(.dark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(p.background)
+        .foregroundStyle(p.ink)
         .onAppear { if model.items.isEmpty { model.load() } }
-        .alert(Strings.current(.operationFailed), isPresented: Binding(
+        .alert(loc.t(.operationFailed), isPresented: Binding(
             get: { model.error != nil },
             set: { if !$0 { model.error = nil } }
         )) {
-            Button(Strings.current(.ok)) { model.error = nil }
+            Button(loc.t(.ok)) { model.error = nil }
         } message: { Text(model.error ?? "") }
     }
 
     private var dashboard: some View {
         HStack(spacing: 10) {
-            if model.loading { ProgressView().controlSize(.small) }
-            statCard(title: Strings.current(.startupItems), value: "\(model.items.count)",
-                     unit: Strings.current(.startupTotal), color: .gray)
-            statCard(title: Strings.current(.enabled), value: "\(enabledCount)",
-                     unit: Strings.current(.startupEnabledAtBoot), color: .mint)
-            statCard(title: Strings.current(.startupNeedsPermission), value: "\(systemCount)",
-                     unit: Strings.current(.startupSystemAgentDaemon), color: .amber)
+            statCard(title: loc.t(.startupItems), value: "\(model.items.count)",
+                     unit: loc.t(.startupTotal), color: .neutral, target: .all)
+            statCard(title: loc.t(.enabled), value: "\(enabledCount)",
+                     unit: loc.t(.startupEnabledAtBoot), color: .accent, target: .enabled)
+            statCard(title: loc.t(.startupNeedsPermission), value: "\(systemCount)",
+                     unit: loc.t(.startupSystemAgentDaemon), color: .amber, target: .needsPermission)
             Spacer()
-            searchField
-            refreshButton
+            ThemedSearchField(
+                placeholder: loc.t(.searchStartupPlaceholder),
+                text: $query,
+                focused: searchFocused,
+                width: 240
+            )
+            ThemedRefreshButton(
+                loading: model.loading,
+                hasItems: !model.items.isEmpty,
+                helpLoading: loc.t(.scanInProgress),
+                helpIdle: loc.t(.rescanStartupItems)
+            ) {
+                model.refresh()
+            }
         }
         .padding(.horizontal, 24).padding(.vertical, 14)
-    }
-
-    /// 启动项刷新按钮：loading 时显示加载指示器；点击重新扫描（手动刷新绕过节流）。
-    private var refreshButton: some View {
-        Button {
-            model.refresh()
-        } label: {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9)
-                    .fill(UninstallStyle.card)
-                RoundedRectangle(cornerRadius: 9)
-                    .stroke(model.loading ? UninstallStyle.mint.opacity(0.6) : UninstallStyle.line, lineWidth: 1)
-                if model.loading {
-                    ProgressView().controlSize(.small)
-                        .tint(UninstallStyle.mint)
-                } else if refreshSucceeded {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(UninstallStyle.mint)
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(UninstallStyle.faint)
-                }
-            }
-            .frame(width: 32, height: 32)
-            .contentShape(RoundedRectangle(cornerRadius: 9))
-        }
-        .buttonStyle(.plain)
-        .disabled(model.loading)
-        .onChange(of: model.loading) { _, loading in
-            if loading {
-                refreshSucceeded = false
-            } else if model.items.count > 0 {
-                refreshSucceeded = true
-                Task {
-                    try? await Task.sleep(nanoseconds: 1_200_000_000)
-                    refreshSucceeded = false
-                }
-            }
-        }
-        .help(model.loading ? Strings.current(.scanInProgress) : Strings.current(.rescanStartupItems))
     }
 
     private var enabledCount: Int { model.items.filter { $0.enabled }.count }
@@ -456,163 +434,284 @@ struct StartupItemsPanel: View {
         model.items.filter { $0.source == .systemAgent || $0.source == .daemon }.count
     }
 
-    private func statCard(title: String, value: String, unit: String, color: StatColor) -> some View {
+    private func statCard(title: String, value: String, unit: String, color: StatColor, target: StartupFilter) -> some View {
         let fg: Color
         switch color {
-        case .mint: fg = UninstallStyle.mint
-        case .amber: fg = UninstallStyle.amber
-        default: fg = UninstallStyle.ink
+        case .accent: fg = p.accent
+        case .amber: fg = p.amber
+        case .neutral: fg = p.ink
         }
-        return VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.system(size: 11)).foregroundStyle(UninstallStyle.faint)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(.system(size: 28, weight: .bold)).foregroundStyle(fg)
-                Text(unit).font(.system(size: 11)).foregroundStyle(UninstallStyle.muted)
+        let isActive = filter == target && (target != .all || filter == .all)
+        let showSelectedBorder = filter == target && target != .all
+        return Button {
+            withAnimation(.easeOut(duration: 0.14)) {
+                if target == .all {
+                    filter = .all
+                } else {
+                    filter = (filter == target) ? .all : target
+                }
             }
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.system(size: 11)).foregroundStyle(p.faint)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(value).font(.system(size: 28, weight: .bold, design: .rounded)).foregroundStyle(fg)
+                    Text(unit).font(.system(size: 11)).foregroundStyle(p.muted)
+                }
+            }
+            .frame(minWidth: 120, alignment: .leading)
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .background(showSelectedBorder ? p.selectedStart : p.card, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(showSelectedBorder ? p.accent : (isActive ? p.line : p.line.opacity(0.7)),
+                            lineWidth: showSelectedBorder ? 1.5 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .frame(minWidth: 120, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(UninstallStyle.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(UninstallStyle.line, lineWidth: 1))
+        .buttonStyle(.plain)
     }
 
-    private enum StatColor { case gray, mint, amber }
-
-    private var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(UninstallStyle.faint)
-            TextField(Strings.current(.searchStartupPlaceholder), text: $query)
-                .textFieldStyle(.plain).font(.system(size: 12.5)).foregroundStyle(UninstallStyle.ink)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(Color(red: 0.133, green: 0.192, blue: 0.161), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(UninstallStyle.mintDeep.opacity(0.6), lineWidth: 1))
-        .frame(minWidth: 160)
-    }
+    private enum StatColor { case neutral, accent, amber }
 
     private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(displayedGroups, id: \.0) { group in
-                    groupSection(group.0, items: group.1)
+                    groupSection(source: group.0, title: group.1, items: group.2)
                 }
                 if displayedGroups.isEmpty && !model.loading {
-                    Text(Strings.current(.noMatchingStartupItems)).foregroundStyle(UninstallStyle.muted).padding(40)
+                    Text(loc.t(.noMatchingStartupItems))
+                        .foregroundStyle(p.muted)
+                        .frame(maxWidth: .infinity)
+                        .padding(40)
                 }
             }
             .padding(18)
         }
     }
 
-    private var displayedGroups: [(String, [StartupItem])] {
+    private var displayedGroups: [(StartupItem.Source, String, [StartupItem])] {
         let groups = model.grouped()
-        guard !query.isEmpty else { return groups }
-        return groups.map { (name, items) in
-            (name, items.filter { $0.name.localizedCaseInsensitiveContains(query) })
-        }.filter { !$0.1.isEmpty }
+        return groups.compactMap { source, title, items in
+            let byFilter = items.filter { item in
+                switch filter {
+                case .all: return true
+                case .enabled: return item.enabled
+                case .needsPermission: return item.source == .systemAgent || item.source == .daemon
+                }
+            }
+            let byQuery = query.isEmpty ? byFilter : byFilter.filter {
+                $0.name.localizedCaseInsensitiveContains(query) ||
+                $0.detail.localizedCaseInsensitiveContains(query)
+            }
+            return byQuery.isEmpty ? nil : (source, title, byQuery)
+        }
     }
 
-    private func groupSection(_ title: String, items: [StartupItem]) -> some View {
+    private func groupSection(source: StartupItem.Source, title: String, items: [StartupItem]) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(title.uppercased()).font(.system(size: 11, weight: .bold)).foregroundStyle(UninstallStyle.muted).tracking(0.5)
+            HStack(spacing: 8) {
+                Text(title.uppercased()).font(.system(size: 11, weight: .bold)).foregroundStyle(p.muted).tracking(0.5)
+                if source == .loginItem {
+                    Button {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(loc.t(.openSystemLoginItems))
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 8.5, weight: .bold))
+                        }
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(p.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
                 Spacer()
-                Text(Strings.current(.itemsCount, items.count)).font(.system(size: 10)).foregroundStyle(UninstallStyle.faint)
+                Text(loc.t(.itemsCount, items.count)).font(.system(size: 10)).foregroundStyle(p.faint)
             }
             .padding(.horizontal, 4)
-            ForEach(items) { item in itemRow(item) }
+            ForEach(items) { item in
+                StartupItemRow(
+                    item: item,
+                    canToggle: model.canToggle(item),
+                    sourceLabel: sourceLabel(item.source),
+                    onToggle: { model.toggle(item) }
+                )
+            }
         }
     }
 
-    private func itemRow(_ item: StartupItem) -> some View {
+    private func sourceLabel(_ source: StartupItem.Source) -> String {
+        switch source {
+        case .loginItem: return loc.t(.startupKindLoginItem)
+        case .userAgent: return loc.t(.startupKindUserAgent)
+        case .systemAgent: return loc.t(.startupKindSystemAgent)
+        case .daemon: return loc.t(.startupKindDaemon)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Text(loc.t(.startupFooterNote))
+                .font(.system(size: 11.5)).foregroundStyle(p.faint)
+            Spacer()
+            Text(loc.t(.startupToggleWarning)).font(.system(size: 11)).foregroundStyle(p.amber)
+        }
+        .padding(.horizontal, 24).padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(LinearGradient(colors: [p.footerTop, p.footerBottom], startPoint: .top, endPoint: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(p.line).frame(height: 1) }
+    }
+}
+
+private struct StartupItemRow: View {
+    let item: StartupItem
+    let canToggle: Bool
+    let sourceLabel: String
+    let onToggle: () -> Void
+
+    @Environment(\.appTheme) private var theme
+    @Environment(\.localization) private var loc
+    @State private var hovering = false
+    @State private var showingDetail = false
+
+    private var p: ThemePalette { theme.palette }
+
+    var body: some View {
         HStack(spacing: 12) {
-            iconView(for: item)
+            iconView
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(UninstallStyle.ink)
-                Text("\(item.detail)").font(.system(size: 11)).foregroundStyle(UninstallStyle.faint).lineLimit(1)
+                Text(item.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(p.ink)
+                Text(item.detail).font(.system(size: 11)).foregroundStyle(p.faint).lineLimit(1)
             }
             Spacer()
-            Text(sourceLabel(item.source)).font(.system(size: 10.5)).foregroundStyle(UninstallStyle.faint)
-            toggleView(item)
-            infoButton(item)
+            Text(sourceLabel).font(.system(size: 10.5)).foregroundStyle(p.faint)
+            Toggle("", isOn: Binding(
+                get: { item.enabled },
+                set: { _ in onToggle() }
+            ))
+            .labelsHidden()
+            .toggleStyle(SwitchToggleStyle(tint: p.accent))
+            .disabled(!canToggle)
+            .opacity(canToggle ? 1 : 0.4)
+            .help(canToggle ? loc.t(.clickToToggle) : loc.t(.startupThirdPartyHint))
+
+            Button {
+                showingDetail.toggle()
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(showingDetail ? p.accent : p.faint)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(loc.t(.startupDetailTitle))
+            .popover(isPresented: $showingDetail, arrowEdge: .trailing) {
+                detailPopover
+            }
+
+            Button {
+                revealInFinder()
+            } label: {
+                Image(systemName: "folder")
+                    .font(.system(size: 12))
+                    .foregroundStyle(p.faint)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(revealURL == nil)
+            .opacity(revealURL == nil ? 0.35 : 1)
+            .help(loc.t(.revealInFinder))
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(UninstallStyle.card, in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(UninstallStyle.line, lineWidth: 1))
+        .background(hovering ? p.cardElevated : p.card, in: RoundedRectangle(cornerRadius: 11))
+        .overlay(RoundedRectangle(cornerRadius: 11).stroke(hovering ? p.line.opacity(1.2) : p.line, lineWidth: 1))
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
+        }
     }
 
-    private func iconView(for item: StartupItem) -> some View {
+    private var iconView: some View {
         Group {
             if let url = item.appURL {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                     .resizable().frame(width: 36, height: 36)
             } else {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.62, blue: 0.5), Color(red: 0.2, green: 0.4, blue: 0.33)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(LinearGradient(colors: [p.accentSecondary, p.accent.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 36, height: 36)
-                    .overlay(Text(String(item.name.prefix(1))).font(.system(size: 15, weight: .bold)).foregroundStyle(.white))
+                    .overlay(Text(String(item.name.prefix(1))).font(.system(size: 15, weight: .bold)).foregroundStyle(p.accentOnFill))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    private func sourceLabel(_ source: StartupItem.Source) -> String {
-        switch source {
-        case .loginItem: return Strings.current(.startupKindLoginItem)
-        case .userAgent: return Strings.current(.startupKindUserAgent)
-        case .systemAgent: return Strings.current(.startupKindSystemAgent)
-        case .daemon: return Strings.current(.startupKindDaemon)
+    private var detailPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(loc.t(.startupDetailTitle))
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(p.ink)
+            detailField(label: loc.t(.startupPathLabel), value: item.path)
+            if !item.executablePath.isEmpty {
+                detailField(label: loc.t(.startupExecLabel), value: item.executablePath)
+            }
+            if let url = revealURL {
+                HStack {
+                    Spacer()
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    } label: {
+                        Label(loc.t(.revealInFinder), systemImage: "folder")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 340)
+        .background(p.card)
+    }
+
+    private func detailField(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(p.muted)
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(value, forType: .string)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(p.accent)
+                }
+                .buttonStyle(.plain)
+                .help(loc.t(.copyPath))
+            }
+            Text(value)
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(p.ink)
+                .textSelection(.enabled)
+                .lineLimit(3)
         }
     }
 
-    private func toggleView(_ item: StartupItem) -> some View {
-        let toggleable = model.canToggle(item)
-        return Toggle("", isOn: Binding(
-            get: { item.enabled },
-            set: { _ in model.toggle(item) }
-        ))
-        .labelsHidden()
-        .toggleStyle(SwitchToggleStyle(tint: UninstallStyle.mint))
-        .disabled(!toggleable)
-        .opacity(toggleable ? 1 : 0.4)
-        .help(toggleable ? Strings.current(.clickToToggle) : Strings.current(.startupThirdPartyHint))
-    }
-
-    private func infoButton(_ item: StartupItem) -> some View {
-        let target = revealURL(for: item)
-        return Button {
-            revealInFinder(item)
-        } label: {
-            Image(systemName: "info.circle").font(.system(size: 12)).foregroundStyle(UninstallStyle.faint)
-        }
-        .buttonStyle(.plain)
-        .disabled(target == nil)
-        .opacity(target == nil ? 0.35 : 1)
-        .help(Strings.current(.revealInFinder))
-    }
-
-    private func revealURL(for item: StartupItem) -> URL? {
+    private var revealURL: URL? {
         if item.source == .loginItem { return item.appURL }
         guard !item.path.isEmpty else { return nil }
         return URL(fileURLWithPath: item.path)
     }
 
-    private func revealInFinder(_ item: StartupItem) {
-        guard let url = revealURL(for: item) else { return }
+    private func revealInFinder() {
+        guard let url = revealURL else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
-    }
-
-    private var footer: some View {
-        HStack {
-            Text(Strings.current(.startupFooterNote))
-                .font(.system(size: 11.5)).foregroundStyle(UninstallStyle.faint)
-            Spacer()
-            Text(Strings.current(.startupToggleWarning)).font(.system(size: 11)).foregroundStyle(UninstallStyle.amber)
-        }
-        .padding(.horizontal, 24).padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .background(LinearGradient(colors: [Color(red: 0.125, green: 0.173, blue: 0.145), Color(red: 0.114, green: 0.153, blue: 0.133)], startPoint: .top, endPoint: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(UninstallStyle.line).frame(height: 1) }
     }
 }
 

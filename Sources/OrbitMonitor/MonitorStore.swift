@@ -14,6 +14,7 @@ enum Animal: String, CaseIterable, Identifiable {
     // 与其他动物风格不一致，已移除。
     case cat, rabbit, dog, horse, dinosaur, frog, chicken, duck, fish
     case tabbing, bolt, dragon, panda, tiger
+    case cheetah, wolf, deer, squirrel, kangaroo, swallow, swimmer
 
     var id: String { rawValue }
 
@@ -34,8 +35,19 @@ enum Animal: String, CaseIterable, Identifiable {
         case .chicken: return Strings.current(.animalChicken)
         case .duck: return Strings.current(.animalDuck)
         case .fish: return Strings.current(.animalFish)
+        case .cheetah: return Strings.current(.animalCheetah)
+        case .wolf: return Strings.current(.animalWolf)
+        case .deer: return Strings.current(.animalDeer)
+        case .squirrel: return Strings.current(.animalSquirrel)
+        case .kangaroo: return Strings.current(.animalKangaroo)
+        case .swallow: return Strings.current(.animalSwallow)
+        case .swimmer: return Strings.current(.animalSwimmer)
         }
     }
+}
+
+enum ProcessSort: String, CaseIterable, Sendable {
+    case memory, cpu
 }
 
 @MainActor
@@ -72,6 +84,10 @@ final class MonitorStore: ObservableObject {
     @Published var animal: Animal {
         didSet { UserDefaults.standard.set(animal.rawValue, forKey: "animal") }
     }
+    @Published var theme: AppTheme {
+        didSet { UserDefaults.standard.set(theme.rawValue, forKey: Self.themeKey) }
+    }
+    @Published var processSort: ProcessSort = .memory
     @Published var animationPaused: Bool {
         didSet { UserDefaults.standard.set(animationPaused, forKey: "animationPaused") }
     }
@@ -107,6 +123,7 @@ final class MonitorStore: ObservableObject {
     private var timer: Timer?
     private static let refreshRateKey = "refreshRate"
     private static let legacyLowLatencyKey = "lowLatencyMode"
+    private static let themeKey = "appTheme"
     private let pathMonitor = NWPathMonitor()
     private var lastSlowSample: Date?
     private var smoothedCPU: Double?
@@ -145,6 +162,7 @@ final class MonitorStore: ObservableObject {
 
     init() {
         animal = Animal(rawValue: UserDefaults.standard.string(forKey: "animal") ?? "") ?? .cat
+        theme = AppTheme(rawValue: UserDefaults.standard.string(forKey: Self.themeKey) ?? "") ?? .forestDark
         animationPaused = UserDefaults.standard.bool(forKey: "animationPaused")
         // 旧版本只有一个 lowLatencyMode 布尔开关，迁移到新的多档刷新频率后继续生效。
         // 注意先算出值再赋给属性：refreshRate 带 didSet，赋值时读取 self 会触发
@@ -310,9 +328,13 @@ final class MonitorStore: ObservableObject {
         peripherals = byName.values.sorted { $0.name < $1.name }
     }
 
-    func refreshProcesses() {
+    func refreshProcesses(sortBy: ProcessSort? = nil) {
+        if let sortBy {
+            processSort = sortBy
+        }
+        let sortByCPU = processSort == .cpu
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let current = SystemSampler.processes()
+            let current = SystemSampler.processes(sortByCPU: sortByCPU)
             DispatchQueue.main.async { [weak self] in self?.processes = current }
         }
     }

@@ -73,15 +73,16 @@ final class PrivacyMonitor: @unchecked Sendable {
         }
         func cfProp(_ selector: AudioObjectPropertySelector) -> String? {
             var a = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-            var size: UInt32 = 0
-            guard AudioObjectGetPropertyDataSize(id, &a, 0, nil, &size) == noErr else { return nil }
-            // kAudioProcessPropertyBundleID 返回一个 CFString 对象。先拿到原始指针，
-            // 再确认它确实是 CFString 再转 Swift String（避免 Optional<CFString> 的误用告警）。
-            var cfValue: CFTypeRef?
-            var s = size
-            guard AudioObjectGetPropertyData(id, &a, 0, nil, &s, &cfValue) == noErr,
-                  let ref = cfValue,
-                  CFGetTypeID(ref) == CFStringGetTypeID() else { return nil }
+            // kAudioProcessPropertyBundleID 返回一个由调用方负责释放的 CFString 对象。
+            // 使用 Unmanaged<CFTypeRef>? 接收指针，避免对 Optional<AnyObject> 取 UnsafeMutableRawPointer 的 ARC 告警。
+            var cfValue: Unmanaged<CFTypeRef>?
+            var size = UInt32(MemoryLayout<Unmanaged<CFTypeRef>?>.size)
+            let status = withUnsafeMutablePointer(to: &cfValue) { ptr in
+                AudioObjectGetPropertyData(id, &a, 0, nil, &size, ptr)
+            }
+            guard status == noErr, let unmanaged = cfValue else { return nil }
+            let ref = unmanaged.takeRetainedValue()
+            guard CFGetTypeID(ref) == CFStringGetTypeID() else { return nil }
             return (ref as! CFString) as String
         }
         guard let runningInput = uint32Prop(kAudioProcessPropertyIsRunningInput), runningInput == 1 else { return nil }
@@ -93,7 +94,18 @@ final class PrivacyMonitor: @unchecked Sendable {
     /// 正在使用摄像头。返回的 name 仅在有把握时才给出（本实现不编造具体 App ——
     /// macOS 没有公开的按进程归属摄像头 API），否则由 UI 显示"有其他进程在访问"。
     private func cameraInUse() -> Bool {
-        AVCaptureDevice.devices(for: .video).contains { $0.isInUseByAnotherApplication }
+        let deviceTypes: [AVCaptureDevice.DeviceType] = [
+            .builtInWideAngleCamera,
+            .external,
+            .continuityCamera,
+            .deskViewCamera,
+        ]
+        let session = AVCaptureDevice.DiscoverySession(
+            deviceTypes: deviceTypes,
+            mediaType: .video,
+            position: .unspecified
+        )
+        return session.devices.contains { $0.isInUseByAnotherApplication }
     }
 
     func refresh() {
