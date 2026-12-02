@@ -42,7 +42,7 @@ for page in index.html en/index.html; do
     case "$ref" in
       http://*|https://*|"#"*|"") continue ;;   # 外链、纯锚点跳过
     esac
-    rel="${ref%%#*}"                            # 去掉锚点
+    rel="${ref%%[?#]*}"                         # 去掉查询串与锚点
     target="$site_out/${page_dir}${rel}"
     if [[ ! -e "$target" ]]; then
       echo "  缺失引用: $page -> $ref" >&2
