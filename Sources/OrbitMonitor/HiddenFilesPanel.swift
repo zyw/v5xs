@@ -26,8 +26,8 @@ struct HiddenFilesPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             hero
-            controlBar
             if !model.guideDismissed { guideBar }
+            controlBar
             Divider().overlay(p.line)
             list
             Divider().overlay(p.line)
@@ -421,15 +421,10 @@ private struct HiddenFileRow: View {
             Text(item.category.icon).font(.system(size: 15)).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink)
-                // Show full path when active, otherwise show note
-                if isActive {
-                    Text(item.path.path)
-                        .font(.system(size: 11))
-                        .foregroundStyle(p.muted)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                } else {
-                    Text(item.userNote ?? item.note)
+                // Always show note with emoji prefix (tooltip shows path on hover)
+                let noteText = item.userNote ?? item.note
+                if !noteText.isEmpty {
+                    Text("📝 " + noteText)
                         .font(.system(size: 11)).foregroundStyle(item.userNote == nil ? p.muted : p.accent).lineLimit(1)
                 }
                 // File type only (size shown on right side)
@@ -438,15 +433,13 @@ private struct HiddenFileRow: View {
                     .foregroundStyle(p.faint)
             }
             Spacer()
-            // Show size with label when not active (right side)
-            if !isActive {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.ink)
-                    Text(loc.t(.colSize))
-                        .font(.system(size: 10))
-                        .foregroundStyle(p.faint)
-                }
+            // Show size with label (always visible per prototype)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.ink)
+                Text(loc.t(.colSize))
+                    .font(.system(size: 10))
+                    .foregroundStyle(p.faint)
             }
             if !item.hasPermission {
                 Text(loc.t(.noPermission))
@@ -455,28 +448,26 @@ private struct HiddenFileRow: View {
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(p.amber.opacity(0.12), in: Capsule())
             }
-            // Hide date and badge when active to give path more space
-            if !isActive {
-                if let modifiedDate = item.modifiedDate {
-                    let timeStyle = timeAgoStyle(modifiedDate)
-                    HStack(spacing: 5) {
-                        Text(modifiedDate.formatted(date: .abbreviated, time: .omitted))
-                            .font(.system(size: 11)).foregroundStyle(p.muted)
-                        if let badge = timeStyle.badge {
-                            Text(badge)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(timeStyle.color)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(timeStyle.color.opacity(0.12), in: Capsule())
-                        }
-                        if isPossiblyAbandoned(modifiedDate) {
-                            Text(loc.t(.possiblyAbandoned))
-                                .font(.system(size: 10)).foregroundStyle(p.faint)
-                        }
+            // Date and badge always visible per prototype
+            if let modifiedDate = item.modifiedDate {
+                let timeStyle = timeAgoStyle(modifiedDate)
+                HStack(spacing: 5) {
+                    Text(modifiedDate.formatted(date: .abbreviated, time: .omitted))
+                        .font(.system(size: 11)).foregroundStyle(p.muted)
+                    if let badge = timeStyle.badge {
+                        Text(badge)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(timeStyle.color)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(timeStyle.color.opacity(0.12), in: Capsule())
                     }
-                } else {
-                    Text("—").font(.system(size: 11)).foregroundStyle(p.faint)
+                    if isPossiblyAbandoned(modifiedDate) {
+                        Text(loc.t(.possiblyAbandoned))
+                            .font(.system(size: 10)).foregroundStyle(p.faint)
+                    }
                 }
+            } else {
+                Text("—").font(.system(size: 11)).foregroundStyle(p.faint)
             }
             // Action buttons - always visible per prototype
             actionButtons
@@ -509,6 +500,45 @@ private struct HiddenFileRow: View {
             Button(loc.t(.editNoteMenu)) { noteDraft.wrappedValue = item.userNote ?? ""; noteItem = item }
             Button(loc.t(.confirmMoveToTrash)) { pendingDelete.wrappedValue = item }.disabled(item.isProtected)
         }
+        .overlay(alignment: .trailing) {
+            if hovering {
+                hoverTooltip
+                    .offset(x: -20)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var hoverTooltip: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // Line 1: Short path (~/...)
+            Text(item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(p.ink)
+            // Line 2: Note
+            let noteText = item.userNote ?? item.note
+            if !noteText.isEmpty {
+                Text(noteText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(p.muted)
+                    .lineLimit(2)
+            }
+            // Line 3: Type + precise size
+            HStack(spacing: 4) {
+                Text(item.isDirectory ? loc.t(.typeFolder) : loc.t(.typeFile))
+                Text("·")
+                Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
+                Text("(\(item.size) bytes)")
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(p.faint)
+        }
+        .padding(10)
+        .frame(maxWidth: 380, alignment: .leading)
+        .background(Color.black.opacity(0.85))
+        .cornerRadius(8)
+        .shadow(radius: 8)
     }
 
     private func timeAgoStyle(_ date: Date) -> (color: Color, badge: String?) {

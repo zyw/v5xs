@@ -83,7 +83,8 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     var criticalFilesCount: Int {
-        items.filter { $0.riskLevel == .dangerous || $0.riskLevel == .caution }.count
+        // Only count truly critical files: dangerous (high risk) and protected (cannot delete)
+        items.filter { $0.riskLevel == .dangerous || $0.riskLevel == .protected }.count
     }
 
     var scanDepth: Int {
