@@ -405,11 +405,11 @@ private struct HiddenFileRow: View {
     @Environment(\.localization) private var loc
     private var p: ThemePalette { theme.palette }
 
-    // Active state: either hovering or focused via keyboard
-    private var isActive: Bool { hovering || isFocused }
-
     var body: some View {
-        HStack(spacing: 12) {
+        let bg: AnyShapeStyle = AnyShapeStyle(hovering ? p.cardElevated : p.card)
+        let border = hovering ? p.line.opacity(1.2) : p.line
+
+        return HStack(spacing: 12) {
             // #11 Risk level left border
             if item.riskLevel == .caution || item.riskLevel == .dangerous {
                 RoundedRectangle(cornerRadius: 2)
@@ -473,8 +473,9 @@ private struct HiddenFileRow: View {
             actionButtons
                 .frame(width: 120, alignment: .trailing)
         }
-        .padding(.horizontal, 12).padding(.vertical, 12)
-        .background(isActive ? p.rowHover : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(bg, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
         .contentShape(Rectangle())
         .focusable()
         .focused($isFocused)
@@ -486,7 +487,7 @@ private struct HiddenFileRow: View {
         .accessibilityAction(named: Text(loc.t(.editNoteMenu))) { noteDraft.wrappedValue = item.userNote ?? ""; noteItem = item }
         .accessibilityAction(named: Text(loc.t(.confirmMoveToTrash))) { if !item.isProtected { pendingDelete.wrappedValue = item } }
         .onHover { active in
-            hovering = active
+            withAnimation(.easeOut(duration: 0.12)) { hovering = active }
         }
         .onTapGesture { if item.isDirectory { model.toggleExpand(directory: item) } }
         .contextMenu {
@@ -500,10 +501,10 @@ private struct HiddenFileRow: View {
             Button(loc.t(.editNoteMenu)) { noteDraft.wrappedValue = item.userNote ?? ""; noteItem = item }
             Button(loc.t(.confirmMoveToTrash)) { pendingDelete.wrappedValue = item }.disabled(item.isProtected)
         }
-        .overlay(alignment: .trailing) {
+        .overlay(alignment: .bottom) {
             if hovering {
                 hoverTooltip
-                    .offset(x: -20)
+                    .offset(y: 8)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
