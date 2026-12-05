@@ -49,7 +49,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case updateSignatureMissing, updateSignatureMalformed, updateSignatureInvalid, updateSigningKeyInvalid, updateChecksumMissing
     case updateNotesTitle, updateNotesSubtitle, updateNotesUnavailable, updateNotesOpen
     case startupLoginItemGeneric, startupLoginItemAuto, startupCannotToggle, startupThirdPartyHint, startupKindLoginItem, startupKindUserAgent, startupKindSystemAgent, startupKindDaemon, startupTotal, startupEnabledAtBoot, startupNeedsPermission, startupSystemAgentDaemon, rescanStartupItems, searchStartupPlaceholder, noMatchingStartupItems, itemsCount, clickToToggle, startupFooterNote, startupToggleWarning, batteryOnBattery, browserName, webPage, otherProcess
-    case uninstallAppBody, uninstallAppSupport, uninstallCaches, uninstallContainers, uninstallSavedState, uninstallPreferences, uninstallLoginItem, uninstallAppScripts, uninstallLogs, uninstallRecentDocs, uninstallTempCache, uninstallAppSupportByName, uninstallCacheByName, uninstallLogsByName, uninstallPreferencesByName, uninstallGroupContainers, uninstallHomeConfig, uninstallXdgConfig, uninstallXdgCache, uninstallXdgData, colName, colSize, colLastUsed, colInstalled, confirmMoveAppsTitle, confirmMoveAppsMessage, moveToTrash, cancelQuitAppFirst, ownershipUnconfirmed, startupItemsTab, uninstallWindowSubtitle, startupWindowSubtitle, willFree, nothingSelected, selectedAppsSummary, searchAppsPlaceholder, clearSearch, rescanHint, installedSummary, relatedFilesCount, noAppsFound, lastUsedUnknown, activeNow, selectApp, deselectApp, selectedEstimate, expandFiles, collapseFiles, filesToProcess, reviewEachFile, onlyExactMatch, copyPath, noAppSelectedHint, appsCount, estimatedFree, moveToTrashWithCount, someFilesFailed, scanInProgress
+    case uninstallAppBody, uninstallAppSupport, uninstallCaches, uninstallContainers, uninstallSavedState, uninstallPreferences, uninstallLoginItem, uninstallAppScripts, uninstallLogs, uninstallRecentDocs, uninstallTempCache, uninstallAppSupportByName, uninstallCacheByName, uninstallLogsByName, uninstallPreferencesByName, uninstallGroupContainers, uninstallHomeConfig, uninstallXdgConfig, uninstallXdgCache, uninstallXdgData, colName, colSize, typeFolder, typeFile, colLastUsed, colInstalled, confirmMoveAppsTitle, confirmMoveAppsMessage, moveToTrash, cancelQuitAppFirst, ownershipUnconfirmed, startupItemsTab, uninstallWindowSubtitle, startupWindowSubtitle, willFree, nothingSelected, selectedAppsSummary, searchAppsPlaceholder, clearSearch, rescanHint, installedSummary, relatedFilesCount, noAppsFound, lastUsedUnknown, activeNow, selectApp, deselectApp, selectedEstimate, expandFiles, collapseFiles, filesToProcess, reviewEachFile, onlyExactMatch, copyPath, noAppSelectedHint, appsCount, estimatedFree, moveToTrashWithCount, someFilesFailed, scanInProgress
     case checkUpdatesEllipsis, newVersionMenu, requiresMacOS, noDownloadForArch, feedMalformed, feedMissingVersion, feedMissingDownloads, updateNotHTTP, updateBadStatus, updateCannotConnect
     case tooltipStatus, menuOpenPanel, menuPauseAnimation, menuChangeAnimal, menuLoginAtStartup, menuSettings, menuQuit, cannotChangeLogin, operationFailed, uninstallerWindowTitle, updateNotConfiguredShort
     case permissionDenied, processAlreadyExited, signalFailed, invalidSignal
@@ -345,6 +345,8 @@ public enum Strings {
         .uninstallXdgData: "本地数据 (~/.local)",
         .colName: "名称",
         .colSize: "占用体积",
+        .typeFolder: "文件夹",
+        .typeFile: "文件",
         .colLastUsed: "最近使用",
         .colInstalled: "安装时间",
         .confirmMoveAppsTitle: "确认移动 %d 个应用？",
@@ -766,6 +768,8 @@ public enum Strings {
         .uninstallXdgData: "本地資料 (~/.local)",
         .colName: "名稱",
         .colSize: "佔用大小",
+        .typeFolder: "資料夾",
+        .typeFile: "檔案",
         .colLastUsed: "最近使用",
         .colInstalled: "安裝時間",
         .confirmMoveAppsTitle: "確認移動 %d 個應用程式？",
@@ -1187,6 +1191,8 @@ public enum Strings {
         .uninstallXdgData: "Local data (~/.local)",
         .colName: "Name",
         .colSize: "Size",
+        .typeFolder: "Folder",
+        .typeFile: "File",
         .colLastUsed: "Last used",
         .colInstalled: "Installed",
         .confirmMoveAppsTitle: "Move %d apps?",

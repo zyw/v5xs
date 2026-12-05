@@ -424,21 +424,21 @@ private struct HiddenFileRow: View {
                     Text(item.userNote ?? item.note)
                         .font(.system(size: 11)).foregroundStyle(item.userNote == nil ? p.muted : p.accent).lineLimit(1)
                 }
-                // File type and size labels (PRD 2.4)
+                // File type and size in one line (PRD 2.4, option A)
                 HStack(spacing: 6) {
-                    Text(item.isDirectory ? "文件夹" : "文件")
+                    Text(item.isDirectory ? loc.t(.typeFolder) : loc.t(.typeFile))
                         .font(.system(size: 10))
                         .foregroundStyle(p.faint)
                     Text("·")
                         .font(.system(size: 10))
                         .foregroundStyle(p.faint)
-                    Text(loc.t(.colSize))
+                    Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                         .font(.system(size: 10))
                         .foregroundStyle(p.faint)
                 }
             }
             Spacer()
-            // Show size when not active
+            // Show size when not active (right side)
             if !isActive {
                 Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.ink)
@@ -478,7 +478,7 @@ private struct HiddenFileRow: View {
                 .opacity(isActive ? 1.0 : 0.0)
                 .frame(width: 120, alignment: .trailing)
         }
-        .padding(.horizontal, 12).padding(.vertical, 19)
+        .padding(.horizontal, 12).padding(.vertical, 12)
         .background(isActive ? p.rowHover : Color.clear, in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
         .focusable()
