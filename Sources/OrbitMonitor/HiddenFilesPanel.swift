@@ -109,7 +109,7 @@ struct HiddenFilesPanel: View {
                 ) { model.refresh() }
             }
         }
-        .padding(.horizontal, 24).padding(.vertical, 12)
+        .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 4)
     }
 
     private var controlBar: some View {
@@ -135,7 +135,7 @@ struct HiddenFilesPanel: View {
                 sortPill(option)
             }
         }
-        .padding(.horizontal, 24).padding(.vertical, 8)
+        .padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 8)
     }
 
     private func filterPill(_ option: HiddenFilesFilter) -> some View {
