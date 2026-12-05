@@ -49,7 +49,8 @@ final class HiddenFilesModel: ObservableObject {
     private let scanner: HiddenFilesScanner
     private let notesStore = DotfileNotesStore.shared
     private let tagsStore = DotfileTagsStore.shared
-    private var lastDeletedItems: [HiddenFileItem] = []
+    private var lastDeletedItems: [(item: HiddenFileItem, trashedURL: URL)] = []
+    private var deletingIDs = Set<String>()
     private var undoTask: Task<Void, Never>?
     @Published private(set) var batchCleanItems: [HiddenFileItem] = []
 
@@ -230,30 +231,38 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     func delete(item: HiddenFileItem) {
-        guard !item.isProtected else { return }
-        do {
-            try FileManager.default.trashItem(at: item.path, resultingItemURL: nil)
-            Task { await scanner.invalidateCache() }
-            lastDeletedItems = [item]
-            items.removeAll { $0.id == item.id }
-            totalSize -= item.size
-            toastMessage = ToastState(message: Strings.current(.toastDeleted)) { [weak self] in self?.undoDelete() }
-            undoTask?.cancel()
-            undoTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                guard !Task.isCancelled else { return }
-                self?.lastDeletedItems = []
-                self?.toastMessage = nil
+        guard !item.isProtected, !deletingIDs.contains(item.id) else { return }
+        deletingIDs.insert(item.id)
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.deletingIDs.remove(item.id) }
+            do {
+                let trashedURL = try await self.recycleItem(at: item.path)
+                Task { await self.scanner.invalidateCache() }
+                self.lastDeletedItems = [(item, trashedURL)]
+                self.items.removeAll { $0.id == item.id }
+                self.totalSize = max(0, self.totalSize - item.size)
+                self.toastMessage = ToastState(message: Strings.current(.toastDeleted)) { [weak self] in self?.undoDelete() }
+                self.undoTask?.cancel()
+                self.undoTask = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    self?.lastDeletedItems = []
+                    self?.toastMessage = nil
+                }
+            } catch {
+                self.errorMessage = error.localizedDescription
             }
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
     func undoDelete() {
-        let restoredItems = lastDeletedItems.compactMap { restore(item: $0) }
-        items.append(contentsOf: restoredItems)
-        totalSize += restoredItems.reduce(0) { $0 + $1.size }
+        let restoredItems = lastDeletedItems.compactMap { restore(item: $0.item, from: $0.trashedURL) }
+        if !restoredItems.isEmpty {
+            items.append(contentsOf: restoredItems)
+            totalSize += restoredItems.reduce(0) { $0 + $1.size }
+            Task { await scanner.invalidateCache() }
+        }
         lastDeletedItems = []
         undoTask?.cancel()
         undoTask = nil
@@ -284,54 +293,116 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     func confirmBatchClean() {
-        let safeItems = batchCleanItems
+        let safeItems = batchCleanItems.filter { !deletingIDs.contains($0.id) }
         guard !safeItems.isEmpty else { return }
         batchCleanItems = []
-        var failures = 0
-        var cleanedItems: [HiddenFileItem] = []
-        for item in safeItems {
-            do {
-                try FileManager.default.trashItem(at: item.path, resultingItemURL: nil)
-                cleanedItems.append(item)
-                Task { await scanner.invalidateCache() }
+        for item in safeItems { deletingIDs.insert(item.id) }
+        Task { [weak self] in
+            guard let self else { return }
+            defer {
+                for item in safeItems { self.deletingIDs.remove(item.id) }
             }
-            catch { failures += 1 }
-        }
-        let cleanedIDs = Set(cleanedItems.map(\.id))
-        items.removeAll { cleanedIDs.contains($0.id) }
-        totalSize -= cleanedItems.reduce(0) { $0 + $1.size }
-        lastDeletedItems = cleanedItems
-        let cleaned = safeItems.count - failures
-        if cleaned > 0 {
-            toastMessage = ToastState(
-                message: Strings.current(.toastCleaned, cleaned, ByteCountFormatter.string(fromByteCount: cleanedItems.reduce(0) { $0 + $1.size }, countStyle: .file)),
-                undoAction: { [weak self] in self?.undoDelete() }
-            )
-        }
-        if failures > 0 {
-            errorMessage = Strings.current(.batchCleanFailed, failures)
-        }
-        undoTask?.cancel()
-        undoTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            guard !Task.isCancelled else { return }
-            self?.toastMessage = nil
+            var failures = 0
+            var cleanedRecords: [(item: HiddenFileItem, trashedURL: URL)] = []
+            for item in safeItems {
+                do {
+                    let trashedURL = try await self.recycleItem(at: item.path)
+                    cleanedRecords.append((item, trashedURL))
+                } catch {
+                    failures += 1
+                }
+            }
+            if !cleanedRecords.isEmpty {
+                Task { await self.scanner.invalidateCache() }
+            }
+            let cleanedIDs = Set(cleanedRecords.map(\.item.id))
+            let cleanedBytes = cleanedRecords.reduce(0) { $0 + $1.item.size }
+            self.items.removeAll { cleanedIDs.contains($0.id) }
+            self.totalSize = max(0, self.totalSize - cleanedBytes)
+            self.lastDeletedItems = cleanedRecords
+            let cleaned = cleanedRecords.count
+            if cleaned > 0 {
+                self.toastMessage = ToastState(
+                    message: Strings.current(.toastCleaned, cleaned, ByteCountFormatter.string(fromByteCount: cleanedBytes, countStyle: .file)),
+                    undoAction: { [weak self] in self?.undoDelete() }
+                )
+            }
+            if failures > 0 {
+                self.errorMessage = Strings.current(.batchCleanFailed, failures)
+            }
+            self.undoTask?.cancel()
+            self.undoTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard !Task.isCancelled else { return }
+                self?.lastDeletedItems = []
+                self?.toastMessage = nil
+            }
         }
     }
 
-    private func restore(item: HiddenFileItem) -> HiddenFileItem? {
-        guard let trashURL = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask).first else { return nil }
+    /// 优先通过 Finder（`NSWorkspace.shared.recycle`）将隐藏项移到废纸篓，确保刷新 Dock 废纸篓状态与音效；
+    /// 若不可用则回退到 `FileManager.trashItem`。移入后去掉开头的 `.` 并清除隐藏属性，避免在废纸篓中仍不可见。
+    private func recycleItem(at url: URL) async throws -> URL {
         do {
-            let possibleNames = [item.name, " \(item.name)", item.path.lastPathComponent]
-            let restoredName = possibleNames.first {
-                FileManager.default.fileExists(atPath: trashURL.appendingPathComponent($0).path)
+            let trashedURL = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
+                NSWorkspace.shared.recycle([url]) { newURLs, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                        return
+                    }
+                    if let dest = newURLs[url] ?? newURLs.values.first {
+                        continuation.resume(returning: dest)
+                    } else {
+                        continuation.resume(throwing: CocoaError(.fileNoSuchFile))
+                    }
+                }
             }
-            guard let restoredName else { return nil }
-            try FileManager.default.createDirectory(at: item.path.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.moveItem(
-                at: trashURL.appendingPathComponent(restoredName),
-                to: item.path
-            )
+            return Self.makeVisibleInTrash(trashedURL)
+        } catch {
+            let fallbackURL = try await Task.detached(priority: .userInitiated) { () -> URL in
+                var resultingURL: NSURL?
+                try FileManager.default.trashItem(at: url, resultingItemURL: &resultingURL)
+                guard let dest = resultingURL as URL? else {
+                    throw error
+                }
+                return Self.makeVisibleInTrash(dest)
+            }.value
+            return fallbackURL
+        }
+    }
+
+    /// 将废纸篓中的点文件重命名为 `(.原名)` 并清除隐藏标记，使其在 Finder 废纸篓窗口中直接可见。
+    nonisolated static func makeVisibleInTrash(_ trashedURL: URL) -> URL {
+        let fm = FileManager.default
+        let name = trashedURL.lastPathComponent
+        var finalURL = trashedURL
+
+        if name.hasPrefix(".") {
+            let parent = trashedURL.deletingLastPathComponent()
+            let baseName = "(\(name))"
+            var candidate = parent.appendingPathComponent(baseName)
+            var suffix = 2
+            while (try? fm.attributesOfItem(atPath: candidate.path)) != nil {
+                candidate = parent.appendingPathComponent("\(baseName) \(suffix)")
+                suffix += 1
+            }
+            if (try? fm.moveItem(at: trashedURL, to: candidate)) != nil {
+                finalURL = candidate
+            }
+        }
+
+        var values = URLResourceValues()
+        values.isHidden = false
+        try? finalURL.setResourceValues(values)
+        return finalURL
+    }
+
+    private func restore(item: HiddenFileItem, from trashedURL: URL) -> HiddenFileItem? {
+        let fm = FileManager.default
+        guard (try? fm.attributesOfItem(atPath: trashedURL.path)) != nil else { return nil }
+        do {
+            try fm.createDirectory(at: item.path.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.moveItem(at: trashedURL, to: item.path)
             return item
         } catch {
             errorMessage = error.localizedDescription
