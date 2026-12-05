@@ -49,7 +49,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case updateSignatureMissing, updateSignatureMalformed, updateSignatureInvalid, updateSigningKeyInvalid, updateChecksumMissing
     case updateNotesTitle, updateNotesSubtitle, updateNotesUnavailable, updateNotesOpen
     case startupLoginItemGeneric, startupLoginItemAuto, startupCannotToggle, startupThirdPartyHint, startupKindLoginItem, startupKindUserAgent, startupKindSystemAgent, startupKindDaemon, startupTotal, startupEnabledAtBoot, startupNeedsPermission, startupSystemAgentDaemon, rescanStartupItems, searchStartupPlaceholder, noMatchingStartupItems, itemsCount, clickToToggle, startupFooterNote, startupToggleWarning, batteryOnBattery, browserName, webPage, otherProcess
-    case uninstallAppBody, uninstallAppSupport, uninstallCaches, uninstallContainers, uninstallSavedState, uninstallPreferences, uninstallLoginItem, uninstallAppScripts, uninstallLogs, uninstallRecentDocs, uninstallTempCache, uninstallAppSupportByName, uninstallCacheByName, uninstallLogsByName, uninstallPreferencesByName, uninstallGroupContainers, uninstallHomeConfig, uninstallXdgConfig, uninstallXdgCache, uninstallXdgData, colName, colSize, colLastUsed, colInstalled, confirmMoveAppsTitle, confirmMoveAppsMessage, moveToTrash, cancelQuitAppFirst, ownershipUnconfirmed, startupItemsTab, uninstallWindowSubtitle, startupWindowSubtitle, willFree, nothingSelected, selectedAppsSummary, searchAppsPlaceholder, clearSearch, rescanHint, installedSummary, relatedFilesCount, noAppsFound, lastUsedUnknown, activeNow, selectApp, deselectApp, selectedEstimate, expandFiles, collapseFiles, filesToProcess, reviewEachFile, onlyExactMatch, copyPath, noAppSelectedHint, appsCount, estimatedFree, moveToTrashWithCount, someFilesFailed, scanInProgress
+    case uninstallAppBody, uninstallAppSupport, uninstallCaches, uninstallContainers, uninstallSavedState, uninstallPreferences, uninstallLoginItem, uninstallAppScripts, uninstallLogs, uninstallRecentDocs, uninstallTempCache, uninstallAppSupportByName, uninstallCacheByName, uninstallLogsByName, uninstallPreferencesByName, uninstallGroupContainers, uninstallHomeConfig, uninstallXdgConfig, uninstallXdgCache, uninstallXdgData, colName, colSize, typeFolder, typeFile, colLastUsed, colInstalled, confirmMoveAppsTitle, confirmMoveAppsMessage, moveToTrash, cancelQuitAppFirst, ownershipUnconfirmed, startupItemsTab, uninstallWindowSubtitle, startupWindowSubtitle, willFree, nothingSelected, selectedAppsSummary, searchAppsPlaceholder, clearSearch, rescanHint, installedSummary, relatedFilesCount, noAppsFound, lastUsedUnknown, activeNow, selectApp, deselectApp, selectedEstimate, expandFiles, collapseFiles, filesToProcess, reviewEachFile, onlyExactMatch, copyPath, noAppSelectedHint, appsCount, estimatedFree, moveToTrashWithCount, someFilesFailed, scanInProgress
     case checkUpdatesEllipsis, newVersionMenu, requiresMacOS, noDownloadForArch, feedMalformed, feedMissingVersion, feedMissingDownloads, updateNotHTTP, updateBadStatus, updateCannotConnect
     case tooltipStatus, menuOpenPanel, menuPauseAnimation, menuChangeAnimal, menuLoginAtStartup, menuSettings, menuQuit, cannotChangeLogin, operationFailed, uninstallerWindowTitle, updateNotConfiguredShort
     case permissionDenied, processAlreadyExited, signalFailed, invalidSignal
@@ -64,6 +64,35 @@ public enum StringKey: String, CaseIterable, Sendable {
     case protectedProcessBlocked
     case gpuTempFormat, memoryPressureNormal, memoryPressureElevated, memoryPressureHigh, memoryCompressedSummary
     case audioOutput, audioMuted, audioMuteTooltip, audioSettingsTooltip, audioUnknownDevice
+    // Hidden Files — Tab & Menu
+    case hiddenFilesTab, menuHiddenFiles, hiddenFilesHeroLabel, hiddenFilesCleanButton, hiddenFilesGuideText
+    // Hidden Files — Delete Confirmation
+    case deleteConfirmSafe, deleteConfirmCaution, deleteConfirmDangerous
+    case confirmMoveToTrash, confirmDangerousMove
+    // Hidden Files — Toast
+    case toastDeleted, toastUndo, toastCleaned
+    // Hidden Files — Status
+    case calculatingSize, noPermission, possiblyAbandoned
+    // Hidden Files — Filter & Sort
+    case filterAll, filterConfig, filterCache, filterCritical
+    case sortSize, sortName, sortDate, sortCategory
+    // Hidden Files — Size Delta
+    case sizeDeltaDecreased, sizeDeltaIncreased, sizeDeltaUnchanged
+    // Hidden Files — Categories
+    case categoryShellConfig, categoryDevTools, categoryIDEEditor, categoryPackageCache
+    case categoryContainerVM, categorySecurityKeys, categoryCloudSync, categoryXDGDirs, categoryOther
+    // Hidden Files — Settings
+    case settingsScanDepth, scanDepthDescription
+    // Hidden Files — UI Labels
+    case guideDismiss, editNoteTitle, editNoteSave, editNoteCancel
+    case copyPathMenu, copyFullPathMenu, revealInFinderMenu, openInTerminalMenu
+    case openInEditorMenu, editNoteMenu
+    case searchHiddenFilesPlaceholder, scanningHomeDirectory, scanningHelp, refreshHelp
+    case noMatchingHiddenFiles, itemsCountFormat, operationFailedTitle, statisticsWithCritical
+    case batchCleanFailed, batchCleanTitle, batchCleanConfirm, batchCleanCancel
+    case lastScanLabel, expandedSummary, collapseSummary, timeRecent, timeStale
+    // Hidden Files — Accessibility
+    case a11yTotalSize, a11yUndoDelete
 }
 
 public enum Strings {
@@ -316,6 +345,8 @@ public enum Strings {
         .uninstallXdgData: "本地数据 (~/.local)",
         .colName: "名称",
         .colSize: "占用体积",
+        .typeFolder: "文件夹",
+        .typeFile: "文件",
         .colLastUsed: "最近使用",
         .colInstalled: "安装时间",
         .confirmMoveAppsTitle: "确认移动 %d 个应用？",
@@ -440,6 +471,73 @@ public enum Strings {
         .audioMuteTooltip: "静音 / 取消静音",
         .audioSettingsTooltip: "打开声音设置（%@）",
         .audioUnknownDevice: "默认输出",
+        .hiddenFilesTab: "隐藏文件",
+        .menuHiddenFiles: "隐藏文件管理...",
+        .hiddenFilesHeroLabel: "Home 目录隐藏文件",
+        .hiddenFilesCleanButton: "🧹 清理安全缓存",
+        .hiddenFilesGuideText: "这里列出了 Home 目录下所有隐藏文件。点击 ✏️ 添加备注，🗑 可安全删除缓存文件，右键查看更多操作。",
+        .deleteConfirmSafe: "确认移到废纸篓？",
+        .deleteConfirmCaution: "⚠️ 谨慎操作：删除 %@",
+        .deleteConfirmDangerous: "⛔ 高危操作：删除 %@",
+        .confirmMoveToTrash: "移到废纸篓",
+        .confirmDangerousMove: "我了解风险，移到废纸篓",
+        .toastDeleted: "已移到废纸篓",
+        .toastUndo: "撤销",
+        .toastCleaned: "已清理 %d 个缓存文件，释放 %@",
+        .calculatingSize: "计算中...",
+        .noPermission: "无权限读取",
+        .possiblyAbandoned: "可能已废弃",
+        .filterAll: "全部",
+        .filterConfig: "配置文件",
+        .filterCache: "缓存数据",
+        .filterCritical: "⚠️ 关键",
+        .sortSize: "占用体积",
+        .sortName: "名称",
+        .sortDate: "最近使用",
+        .sortCategory: "类别",
+        .sizeDeltaDecreased: "较上次 -%@",
+        .sizeDeltaIncreased: "较上次 +%@",
+        .sizeDeltaUnchanged: "与上次持平",
+        .categoryShellConfig: "Shell 配置",
+        .categoryDevTools: "开发工具",
+        .categoryIDEEditor: "IDE / 编辑器",
+        .categoryPackageCache: "包管理缓存",
+        .categoryContainerVM: "容器 / 虚拟化",
+        .categorySecurityKeys: "安全 / 密钥",
+        .categoryCloudSync: "云服务 / 同步",
+        .categoryXDGDirs: "XDG 标准目录",
+        .categoryOther: "其他",
+        .settingsScanDepth: "隐藏文件扫描深度",
+        .scanDepthDescription: "深度越大信息越全，但扫描时间越长",
+        .guideDismiss: "知道了",
+        .editNoteTitle: "编辑备注",
+        .editNoteSave: "保存",
+        .editNoteCancel: "取消",
+        .copyPathMenu: "复制路径",
+        .copyFullPathMenu: "复制完整路径",
+        .revealInFinderMenu: "在 Finder 中显示",
+        .openInTerminalMenu: "在终端中打开",
+        .openInEditorMenu: "用默认编辑器打开",
+        .editNoteMenu: "编辑备注",
+        .searchHiddenFilesPlaceholder: "搜索文件名或备注",
+        .scanningHomeDirectory: "正在扫描 Home 目录…",
+        .scanningHelp: "扫描中",
+        .refreshHelp: "刷新",
+        .noMatchingHiddenFiles: "没有找到匹配的隐藏文件",
+        .itemsCountFormat: "%d 个隐藏项",
+        .statisticsWithCritical: "共 %d 个隐藏项 · 占用 %@  ⚠️ %d 个关键文件",
+        .operationFailedTitle: "操作失败",
+        .batchCleanFailed: "无法移动 %d 个缓存项",
+        .batchCleanTitle: "清理安全缓存",
+        .batchCleanConfirm: "确认清理",
+        .batchCleanCancel: "取消",
+        .lastScanLabel: "上次扫描: %@",
+        .expandedSummary: "已展开 %d 个子目录 · 共 %@",
+        .collapseSummary: "收起",
+        .timeRecent: "最近",
+        .timeStale: "陈旧",
+        .a11yTotalSize: "隐藏文件总占用 %@",
+        .a11yUndoDelete: "撤销删除",
     ]
 
     static let hant: [StringKey: String] = [
@@ -671,6 +769,8 @@ public enum Strings {
         .uninstallXdgData: "本地資料 (~/.local)",
         .colName: "名稱",
         .colSize: "佔用大小",
+        .typeFolder: "資料夾",
+        .typeFile: "檔案",
         .colLastUsed: "最近使用",
         .colInstalled: "安裝時間",
         .confirmMoveAppsTitle: "確認移動 %d 個應用程式？",
@@ -795,6 +895,73 @@ public enum Strings {
         .audioMuteTooltip: "靜音 / 取消靜音",
         .audioSettingsTooltip: "開啟聲音設定（%@）",
         .audioUnknownDevice: "預設輸出",
+        .hiddenFilesTab: "隱藏檔案",
+        .menuHiddenFiles: "隱藏檔案管理...",
+        .hiddenFilesHeroLabel: "Home 目錄隱藏檔案",
+        .hiddenFilesCleanButton: "🧹 清理安全快取",
+        .hiddenFilesGuideText: "這裡列出了 Home 目錄下所有隱藏檔案。點擊 ✏️ 新增備註，🗑 可安全刪除快取檔案，右鍵查看更多操作。",
+        .deleteConfirmSafe: "確認移到垃圾桶？",
+        .deleteConfirmCaution: "⚠️ 謹慎操作：刪除 %@",
+        .deleteConfirmDangerous: "⛔ 高危操作：刪除 %@",
+        .confirmMoveToTrash: "移到垃圾桶",
+        .confirmDangerousMove: "我了解風險，移到垃圾桶",
+        .toastDeleted: "已移到垃圾桶",
+        .toastUndo: "復原",
+        .toastCleaned: "已清理 %d 個快取檔案，釋放 %@",
+        .calculatingSize: "計算中...",
+        .noPermission: "無權限讀取",
+        .possiblyAbandoned: "可能已廢棄",
+        .filterAll: "全部",
+        .filterConfig: "設定檔",
+        .filterCache: "快取資料",
+        .filterCritical: "⚠️ 關鍵",
+        .sortSize: "佔用體積",
+        .sortName: "名稱",
+        .sortDate: "最近使用",
+        .sortCategory: "類別",
+        .sizeDeltaDecreased: "較上次 -%@",
+        .sizeDeltaIncreased: "較上次 +%@",
+        .sizeDeltaUnchanged: "與上次持平",
+        .categoryShellConfig: "Shell 設定",
+        .categoryDevTools: "開發工具",
+        .categoryIDEEditor: "IDE / 編輯器",
+        .categoryPackageCache: "套件管理快取",
+        .categoryContainerVM: "容器 / 虛擬化",
+        .categorySecurityKeys: "安全 / 金鑰",
+        .categoryCloudSync: "雲端服務 / 同步",
+        .categoryXDGDirs: "XDG 標準目錄",
+        .categoryOther: "其他",
+        .settingsScanDepth: "隱藏檔案掃描深度",
+        .scanDepthDescription: "深度越大資訊越全，但掃描時間越長",
+        .guideDismiss: "知道了",
+        .editNoteTitle: "編輯備註",
+        .editNoteSave: "儲存",
+        .editNoteCancel: "取消",
+        .copyPathMenu: "複製路徑",
+        .copyFullPathMenu: "複製完整路徑",
+        .revealInFinderMenu: "在 Finder 中顯示",
+        .openInTerminalMenu: "在終端中開啟",
+        .openInEditorMenu: "用預設編輯器開啟",
+        .editNoteMenu: "編輯備註",
+        .searchHiddenFilesPlaceholder: "搜尋檔案名稱或備註",
+        .scanningHomeDirectory: "正在掃描 Home 目錄…",
+        .scanningHelp: "掃描中",
+        .refreshHelp: "重新整理",
+        .noMatchingHiddenFiles: "沒有找到匹配的隱藏檔案",
+        .itemsCountFormat: "%d 個隱藏項",
+        .statisticsWithCritical: "共 %d 個隱藏項 · 佔用 %@  ⚠️ %d 個關鍵檔案",
+        .operationFailedTitle: "操作失敗",
+        .batchCleanFailed: "無法移動 %d 個快取項",
+        .batchCleanTitle: "清理安全快取",
+        .batchCleanConfirm: "確認清理",
+        .batchCleanCancel: "取消",
+        .lastScanLabel: "上次掃描: %@",
+        .expandedSummary: "已展開 %d 個子目錄 · 共 %@",
+        .collapseSummary: "收起",
+        .timeRecent: "最近",
+        .timeStale: "陳舊",
+        .a11yTotalSize: "隱藏檔案總佔用 %@",
+        .a11yUndoDelete: "復原刪除",
     ]
 
     static let en: [StringKey: String] = [
@@ -1026,6 +1193,8 @@ public enum Strings {
         .uninstallXdgData: "Local data (~/.local)",
         .colName: "Name",
         .colSize: "Size",
+        .typeFolder: "Folder",
+        .typeFile: "File",
         .colLastUsed: "Last used",
         .colInstalled: "Installed",
         .confirmMoveAppsTitle: "Move %d apps?",
@@ -1150,5 +1319,72 @@ public enum Strings {
         .audioMuteTooltip: "Mute / Unmute",
         .audioSettingsTooltip: "Sound Settings (%@)",
         .audioUnknownDevice: "Default Output",
+        .hiddenFilesTab: "Hidden Files",
+        .menuHiddenFiles: "Hidden Files...",
+        .hiddenFilesHeroLabel: "Home Directory Hidden Files",
+        .hiddenFilesCleanButton: "🧹 Clean Safe Caches",
+        .hiddenFilesGuideText: "All hidden files in your Home directory are listed here. Click ✏️ to add notes, 🗑 to safely remove caches, right-click for more.",
+        .deleteConfirmSafe: "Move to Trash?",
+        .deleteConfirmCaution: "⚠️ Caution: Delete %@",
+        .deleteConfirmDangerous: "⛔ Danger: Delete %@",
+        .confirmMoveToTrash: "Move to Trash",
+        .confirmDangerousMove: "I understand the risks, move to Trash",
+        .toastDeleted: "Moved to Trash",
+        .toastUndo: "Undo",
+        .toastCleaned: "Cleaned %d cache files, freed %@",
+        .calculatingSize: "Calculating...",
+        .noPermission: "No permission",
+        .possiblyAbandoned: "Possibly abandoned",
+        .filterAll: "All",
+        .filterConfig: "Config",
+        .filterCache: "Cache",
+        .filterCritical: "⚠️ Critical",
+        .sortSize: "Size",
+        .sortName: "Name",
+        .sortDate: "Recent",
+        .sortCategory: "Category",
+        .sizeDeltaDecreased: "-%@ vs last scan",
+        .sizeDeltaIncreased: "+%@ vs last scan",
+        .sizeDeltaUnchanged: "Unchanged",
+        .categoryShellConfig: "Shell Config",
+        .categoryDevTools: "Dev Tools",
+        .categoryIDEEditor: "IDE / Editor",
+        .categoryPackageCache: "Package Cache",
+        .categoryContainerVM: "Container / VM",
+        .categorySecurityKeys: "Security / Keys",
+        .categoryCloudSync: "Cloud / Sync",
+        .categoryXDGDirs: "XDG Directories",
+        .categoryOther: "Other",
+        .settingsScanDepth: "Hidden Files Scan Depth",
+        .scanDepthDescription: "Greater depth shows more detail but takes longer",
+        .guideDismiss: "Got it",
+        .editNoteTitle: "Edit Note",
+        .editNoteSave: "Save",
+        .editNoteCancel: "Cancel",
+        .copyPathMenu: "Copy Path",
+        .copyFullPathMenu: "Copy Full Path",
+        .revealInFinderMenu: "Reveal in Finder",
+        .openInTerminalMenu: "Open in Terminal",
+        .openInEditorMenu: "Open in Editor",
+        .editNoteMenu: "Edit Note",
+        .searchHiddenFilesPlaceholder: "Search name or note",
+        .scanningHomeDirectory: "Scanning Home directory…",
+        .scanningHelp: "Scanning",
+        .refreshHelp: "Refresh",
+        .noMatchingHiddenFiles: "No matching hidden files",
+        .itemsCountFormat: "%d items",
+        .statisticsWithCritical: "%d hidden items · %@  ⚠️ %d critical files",
+        .operationFailedTitle: "Operation Failed",
+        .batchCleanFailed: "Failed to move %d cache items",
+        .batchCleanTitle: "Clean Safe Caches",
+        .batchCleanConfirm: "Clean Now",
+        .batchCleanCancel: "Cancel",
+        .lastScanLabel: "Last scan: %@",
+        .expandedSummary: "%d subdirectories expanded · %@",
+        .collapseSummary: "Collapse",
+        .timeRecent: "Recent",
+        .timeStale: "Stale",
+        .a11yTotalSize: "Hidden files total size %@",
+        .a11yUndoDelete: "Undo delete",
     ]
 }
