@@ -392,9 +392,13 @@ private struct HiddenFileRow: View {
     let noteDraft: Binding<String>
     @Binding var noteItem: HiddenFileItem?
     @State private var hovering = false
+    @FocusState private var isFocused: Bool
     @Environment(\.appTheme) private var theme
     @Environment(\.localization) private var loc
     private var p: ThemePalette { theme.palette }
+
+    // Active state: either hovering or focused via keyboard
+    private var isActive: Bool { hovering || isFocused }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -409,18 +413,33 @@ private struct HiddenFileRow: View {
             Text(item.category.icon).font(.system(size: 15)).frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink)
-                Text(item.userNote ?? item.note)
-                    .font(.system(size: 11)).foregroundStyle(item.userNote == nil ? p.muted : p.accent).lineLimit(1)
+                // Show full path when active, otherwise show note
+                if isActive {
+                    Text(item.path.path)
+                        .font(.system(size: 11))
+                        .foregroundStyle(p.muted)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } else {
+                    Text(item.userNote ?? item.note)
+                        .font(.system(size: 11)).foregroundStyle(item.userNote == nil ? p.muted : p.accent).lineLimit(1)
+                }
+                // File type and size labels (PRD 2.4)
+                HStack(spacing: 6) {
+                    Text(item.isDirectory ? "文件夹" : "文件")
+                        .font(.system(size: 10))
+                        .foregroundStyle(p.faint)
+                    Text("·")
+                        .font(.system(size: 10))
+                        .foregroundStyle(p.faint)
+                    Text(loc.t(.colSize))
+                        .font(.system(size: 10))
+                        .foregroundStyle(p.faint)
+                }
             }
             Spacer()
-            // Show full path when hovering, otherwise show size
-            if hovering {
-                Text(item.path.path)
-                    .font(.system(size: 12))
-                    .foregroundStyle(p.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            } else {
+            // Show size when not active
+            if !isActive {
                 Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.ink)
             }
@@ -431,8 +450,8 @@ private struct HiddenFileRow: View {
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(p.amber.opacity(0.12), in: Capsule())
             }
-            // Hide date and badge when hovering to give path more space
-            if !hovering {
+            // Hide date and badge when active to give path more space
+            if !isActive {
                 if let modifiedDate = item.modifiedDate {
                     let timeStyle = timeAgoStyle(modifiedDate)
                     HStack(spacing: 5) {
@@ -454,14 +473,16 @@ private struct HiddenFileRow: View {
                     Text("—").font(.system(size: 11)).foregroundStyle(p.faint)
                 }
             }
-            // Action buttons - always visible but with varying opacity
+            // Action buttons - hidden when not active, visible when active
             actionButtons
-                .opacity(hovering ? 1.0 : 0.4)
+                .opacity(isActive ? 1.0 : 0.0)
                 .frame(width: 120, alignment: .trailing)
         }
-        .padding(.horizontal, 12).padding(.vertical, 14)
-        .background(hovering ? p.rowHover : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 12).padding(.vertical, 19)
+        .background(isActive ? p.rowHover : Color.clear, in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
+        .focusable()
+        .focused($isFocused)
         // #30 VoiceOver: combined row label with accessibility actions
         .accessibilityElement(children: .combine)
         .accessibilityLabel(rowAccessibilityLabel)
