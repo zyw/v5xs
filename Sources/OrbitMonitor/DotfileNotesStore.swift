@@ -1,4 +1,43 @@
 import Foundation
+import MonitorCore
+import SwiftUI
+
+/// macOS Finder 风格的 7 色文件标签。
+enum DotfileTagColor: String, CaseIterable, Codable, Sendable, Identifiable {
+    case red
+    case orange
+    case yellow
+    case green
+    case blue
+    case purple
+    case gray
+
+    var id: String { rawValue }
+
+    var swiftUIColor: Color {
+        switch self {
+        case .red: return Color(red: 1.00, green: 0.23, blue: 0.19)    // #FF3B30
+        case .orange: return Color(red: 1.00, green: 0.58, blue: 0.00) // #FF9500
+        case .yellow: return Color(red: 1.00, green: 0.80, blue: 0.00) // #FFCC00
+        case .green: return Color(red: 0.20, green: 0.78, blue: 0.35)  // #34C759
+        case .blue: return Color(red: 0.00, green: 0.48, blue: 1.00)   // #007AFF
+        case .purple: return Color(red: 0.69, green: 0.32, blue: 0.87) // #AF52DE
+        case .gray: return Color(red: 0.56, green: 0.56, blue: 0.58)   // #8E8E93
+        }
+    }
+
+    var titleKey: StringKey {
+        switch self {
+        case .red: return .tagRed
+        case .orange: return .tagOrange
+        case .yellow: return .tagYellow
+        case .green: return .tagGreen
+        case .blue: return .tagBlue
+        case .purple: return .tagPurple
+        case .gray: return .tagGray
+        }
+    }
+}
 
 /// 手动备注的 CRUD 和 JSON 持久化。
 ///
@@ -66,5 +105,75 @@ final class DotfileNotesStore {
         return support?
             .appendingPathComponent("local.v5xs.app", isDirectory: true)
             .appendingPathComponent("dotfile-notes.json")
+    }
+}
+
+/// 自定义颜色标签的 CRUD 和 JSON 持久化。
+///
+/// 存储位置：`~/Library/Application Support/local.v5xs.app/dotfile-tags.json`
+/// 值约定：颜色名称（`"red"` 等）表示手动指定；`"none"` 表示手动清除默认标签；未记录时使用按风险自动分配的默认标签。
+@MainActor
+final class DotfileTagsStore {
+    static let shared = DotfileTagsStore()
+    nonisolated static let clearedSentinel = "none"
+
+    private var overrides: [String: String] = [:]
+    private var loaded = false
+
+    private init() {}
+
+    func resolvedTag(for path: String, defaultColor: DotfileTagColor?) -> DotfileTagColor? {
+        ensureLoaded()
+        return Self.resolve(override: overrides[path], defaultColor: defaultColor)
+    }
+
+    func setTag(_ color: DotfileTagColor?, for path: String, defaultColor: DotfileTagColor?) {
+        ensureLoaded()
+        if color == defaultColor {
+            overrides.removeValue(forKey: path)
+        } else if let color {
+            overrides[path] = color.rawValue
+        } else {
+            overrides[path] = Self.clearedSentinel
+        }
+        save()
+    }
+
+    func loadAllOverrides() -> [String: String] {
+        ensureLoaded()
+        return overrides
+    }
+
+    nonisolated static func resolve(override: String?, defaultColor: DotfileTagColor?) -> DotfileTagColor? {
+        guard let override else { return defaultColor }
+        if override == clearedSentinel { return nil }
+        return DotfileTagColor(rawValue: override) ?? defaultColor
+    }
+
+    private func ensureLoaded() {
+        guard !loaded else { return }
+        loaded = true
+        guard let url = Self.fileURL,
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode([String: String].self, from: data) else {
+            return
+        }
+        overrides = decoded
+    }
+
+    private func save() {
+        guard let url = Self.fileURL else { return }
+        let dir = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(overrides) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    private static var fileURL: URL? {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        return support?
+            .appendingPathComponent("local.v5xs.app", isDirectory: true)
+            .appendingPathComponent("dotfile-tags.json")
     }
 }

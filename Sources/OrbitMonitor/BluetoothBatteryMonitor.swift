@@ -13,7 +13,15 @@ final class BluetoothBatteryMonitor: NSObject, CBCentralManagerDelegate, CBPerip
     private var kinds: [String: PeripheralBattery.Kind] = [:]
 
     func start() {
+        guard central == nil else { return }
         central = CBCentralManager(delegate: self, queue: .main)
+    }
+
+    func stop() {
+        central?.delegate = nil
+        central = nil
+        devices.removeAll()
+        samples.removeAll()
     }
 
     func updateKinds(_ kinds: [String: PeripheralBattery.Kind]) {

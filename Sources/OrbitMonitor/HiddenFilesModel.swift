@@ -4,35 +4,65 @@ import MonitorCore
 
 @MainActor
 final class HiddenFilesModel: ObservableObject {
-    @Published var items: [HiddenFileItem] = []
+    @Published var items: [HiddenFileItem] = [] {
+        didSet { recomputeFilteredItems() }
+    }
     @Published var isScanning = false
     @Published var totalSize: Int64 = 0
     @Published var homeDirectorySize: Int64 = 0
     @Published var previousTotalSize: Int64?
     @Published var scannedAt: Date?
-    @Published var searchText = ""
-    @Published var sortOrder: HiddenFilesSort = .size
-    @Published var filter: HiddenFilesFilter = .all
+    @Published var searchText = "" {
+        didSet {
+            guard oldValue != searchText else { return }
+            recomputeFilteredItems()
+        }
+    }
+    @Published var sortOrder: HiddenFilesSort = .size {
+        didSet {
+            guard oldValue != sortOrder else { return }
+            recomputeFilteredItems()
+        }
+    }
+    @Published var filter: HiddenFilesFilter = .all {
+        didSet {
+            guard oldValue != filter else { return }
+            recomputeFilteredItems()
+        }
+    }
+    @Published var tagFilter: DotfileTagColor? = nil {
+        didSet {
+            guard oldValue != tagFilter else { return }
+            recomputeFilteredItems()
+        }
+    }
     @Published var expandedDirectories = Set<String>()
     @Published var guideDismissed = false
     @Published var toastMessage: ToastState?
     @Published var errorMessage: String?
 
+    /// 缓存过滤排序结果，避免单次 SwiftUI 渲染中多次重复遍历与排序。
+    private(set) var filteredItems: [HiddenFileItem] = []
+    private(set) var filteredTotalSize: Int64 = 0
+    private(set) var filteredCriticalCount: Int = 0
+
     private let scanner: HiddenFilesScanner
     private let notesStore = DotfileNotesStore.shared
+    private let tagsStore = DotfileTagsStore.shared
     private var lastDeletedItems: [HiddenFileItem] = []
     private var undoTask: Task<Void, Never>?
-    private var searchDebounceTask: Task<Void, Never>?
-    private var effectiveSearchText = ""
     @Published private(set) var batchCleanItems: [HiddenFileItem] = []
 
     private static let sortKey = "hiddenFilesSortOrder"
     private static let filterKey = "hiddenFilesFilter"
     private static let depthKey = HiddenFilesScanner.scanDepthKey
-    private static let guideKey = "hiddenFilesGuideDismissed"
+    private static let guideKey = "hiddenFilesGuideDismissed_v2"
 
     init() {
-        scanner = HiddenFilesScanner(notes: DotfileNotesStore.shared.loadAll())
+        scanner = HiddenFilesScanner(
+            notes: DotfileNotesStore.shared.loadAll(),
+            tagOverrides: DotfileTagsStore.shared.loadAllOverrides()
+        )
         if let raw = UserDefaults.standard.string(forKey: Self.sortKey),
            let sort = HiddenFilesSort(rawValue: raw) { sortOrder = sort }
         if let raw = UserDefaults.standard.string(forKey: Self.filterKey),
@@ -40,21 +70,26 @@ final class HiddenFilesModel: ObservableObject {
         guideDismissed = UserDefaults.standard.bool(forKey: Self.guideKey)
     }
 
-    var filteredItems: [HiddenFileItem] {
-        var result = items
-        if !effectiveSearchText.isEmpty {
-            let query = effectiveSearchText.lowercased()
-            result = result.filter { item in
-                item.name.lowercased().contains(query)
-                    || (item.userNote ?? "").lowercased().contains(query)
-                    || item.note.lowercased().contains(query)
+    private func recomputeFilteredItems() {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var result = items.filter { item in
+            if !query.isEmpty {
+                let matches = item.name.localizedCaseInsensitiveContains(query)
+                    || (item.userNote?.localizedCaseInsensitiveContains(query) ?? false)
+                    || item.note.localizedCaseInsensitiveContains(query)
+                if !matches { return false }
             }
-        }
-        switch filter {
-        case .all: break
-        case .config: result = result.filter { [.shellConfig, .devTools, .ideEditor].contains($0.category) }
-        case .cache: result = result.filter { [.packageCache, .containerVM, .xdgDirs].contains($0.category) }
-        case .critical: result = result.filter { $0.riskLevel == .dangerous || $0.riskLevel == .caution }
+            switch filter {
+            case .all: break
+            case .config:
+                if ![.shellConfig, .devTools, .ideEditor].contains(item.category) { return false }
+            case .cache:
+                if ![.packageCache, .containerVM, .xdgDirs].contains(item.category) { return false }
+            case .critical:
+                if item.riskLevel != .dangerous && item.riskLevel != .caution { return false }
+            }
+            if let tagFilter, item.tagColor != tagFilter { return false }
+            return true
         }
 
         let categoryOrder = DotfileCategory.allCases
@@ -69,7 +104,18 @@ final class HiddenFilesModel: ObservableObject {
                 return lhsIndex == rhsIndex ? lhs.size > rhs.size : lhsIndex < rhsIndex
             }
         }
-        return result
+
+        filteredItems = result
+        var sizeSum: Int64 = 0
+        var criticalCount = 0
+        for item in result {
+            sizeSum += item.size
+            if item.riskLevel == .dangerous || item.riskLevel == .caution {
+                criticalCount += 1
+            }
+        }
+        filteredTotalSize = sizeSum
+        filteredCriticalCount = criticalCount
     }
 
     var diskPercentage: Double {
@@ -83,22 +129,51 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     var criticalFilesCount: Int {
-        // Only count truly critical files: dangerous (high risk) and protected (cannot delete)
-        items.filter { $0.riskLevel == .dangerous || $0.riskLevel == .protected }.count
+        items.filter { $0.riskLevel == .dangerous || $0.riskLevel == .caution }.count
+    }
+
+    var tagCounts: [DotfileTagColor: Int] {
+        var counts: [DotfileTagColor: Int] = [:]
+        for item in items {
+            if let color = item.tagColor {
+                counts[color, default: 0] += 1
+            }
+        }
+        return counts
     }
 
     var scanDepth: Int {
         max(1, min(3, UserDefaults.standard.integer(forKey: Self.depthKey)))
     }
 
-    func refresh() {
+    /// 首次进入或切回 Tab 时加载（优先复用有效缓存）。
+    func load() {
+        runScan(forceRefresh: false)
+    }
+
+    /// 手动刷新：绕过缓存重新扫描。
+    func refresh(force: Bool = true) {
+        runScan(forceRefresh: force)
+    }
+
+    private func runScan(forceRefresh: Bool) {
         guard !isScanning else { return }
         isScanning = true
         Task {
-            await scanner.updateNotes(notesStore.loadAll())
-            let result = await scanner.scan(depth: scanDepth) { [weak self] item in
-                Task { @MainActor in self?.update(item: item) }
-            }
+            await scanner.updateMetadata(notes: notesStore.loadAll(), tagOverrides: tagsStore.loadAllOverrides())
+            let result = await scanner.scan(
+                depth: scanDepth,
+                forceRefresh: forceRefresh,
+                onDiscovered: { [weak self] discovered in
+                    await MainActor.run {
+                        self?.items = discovered
+                        self?.totalSize = discovered.reduce(0) { $0 + $1.size }
+                    }
+                },
+                progress: { [weak self] item in
+                    await MainActor.run { self?.update(item: item) }
+                }
+            )
             items = result.items
             totalSize = result.totalSize
             homeDirectorySize = result.homeDirectorySize
@@ -126,9 +201,12 @@ final class HiddenFilesModel: ObservableObject {
         guard directory.isDirectory,
               let index = items.firstIndex(where: { $0.id == directory.id }),
               items[index].children == nil else { return }
+        items[index].sizeLoading = true
         Task {
             if let updated = await scanner.loadChildren(for: directory) {
                 updateChild(of: directory, child: updated)
+            } else if let idx = items.firstIndex(where: { $0.id == directory.id }) {
+                items[idx].sizeLoading = false
             }
         }
     }
@@ -183,7 +261,22 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     func prepareBatchClean() {
-        batchCleanItems = items.filter { $0.isSafeToClean && !$0.isProtected && $0.riskLevel == .safe }
+        let candidates = items.filter { $0.isSafeToClean && !$0.isProtected && $0.riskLevel == .safe }
+        if candidates.isEmpty {
+            showSimpleToast(Strings.current(.noSafeCachesToClean))
+            return
+        }
+        batchCleanItems = candidates
+    }
+
+    private func showSimpleToast(_ message: String) {
+        toastMessage = ToastState(message: message, undoAction: nil)
+        undoTask?.cancel()
+        undoTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.toastMessage = nil
+        }
     }
 
     func cancelBatchClean() {
@@ -253,16 +346,27 @@ final class HiddenFilesModel: ObservableObject {
         }
     }
 
+    func updateTagColor(for item: HiddenFileItem, color: DotfileTagColor?) {
+        tagsStore.setTag(color, for: item.path.path, defaultColor: item.defaultTagColor)
+        if let index = items.firstIndex(where: { $0.id == item.id }) {
+            items[index].tagColor = color
+        }
+    }
+
     func revealInFinder(item: HiddenFileItem) {
         NSWorkspace.shared.activateFileViewerSelecting([item.path])
     }
 
     func openInTerminal(item: HiddenFileItem) {
         let directory = item.isDirectory ? item.path.path : item.path.deletingLastPathComponent().path
+        let shellEscaped = directory.replacingOccurrences(of: "'", with: "'\\''")
+        let appleScriptEscaped = shellEscaped
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
         let script = """
         tell application "Terminal"
             activate
-            do script "cd '\(directory)'"
+            do script "cd '\(appleScriptEscaped)'"
         end tell
         """
         NSAppleScript(source: script)?.executeAndReturnError(nil)
@@ -280,14 +384,7 @@ final class HiddenFilesModel: ObservableObject {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    func onSearchTextChanged() {
-        searchDebounceTask?.cancel()
-        searchDebounceTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 200_000_000)
-            guard !Task.isCancelled else { return }
-            self?.effectiveSearchText = self?.searchText ?? ""
-        }
-    }
+
 
     func dismissGuide() {
         guideDismissed = true

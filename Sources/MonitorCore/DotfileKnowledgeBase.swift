@@ -104,7 +104,7 @@ public enum DotfileKnowledgeBase {
         case .securityKeys: return .dangerous
         case .shellConfig:  return .caution
         case .packageCache, .xdgDirs: return .safe
-        default: return .caution
+        default: return .safe
         }
     }
 

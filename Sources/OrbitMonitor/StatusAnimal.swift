@@ -60,13 +60,27 @@ enum StatusAnimal {
         Pose(rise: 0, fore: NSPoint(x: 11, y: 4), hind: NSPoint(x: 29, y: 4), tail: -0.5)
     ]
 
-    private static let frames: [String: [NSImage]] = Dictionary(
-        uniqueKeysWithValues: Animal.allCases.map { ($0.rawValue, makeFrames(for: $0)) }
-    )
+    /// 仅缓存当前选中的动物帧；切换动物时释放旧帧，避免启动时把全部 21 套雪碧图常驻内存。
+    private static var cachedAnimal: Animal?
+    private static var cachedFrames: [NSImage] = []
 
     static func image(animal: Animal, frame: Int) -> NSImage {
-        let images = frames[animal.rawValue]!
+        let images: [NSImage]
+        if cachedAnimal == animal, !cachedFrames.isEmpty {
+            images = cachedFrames
+        } else {
+            let built = makeFrames(for: animal)
+            cachedAnimal = animal
+            cachedFrames = built
+            images = built
+        }
         return images[frame % images.count]
+    }
+
+    /// 暂停动画时释放已缓存的动物帧，减少常驻内存占用。
+    static func clearAnimalCache() {
+        cachedAnimal = nil
+        cachedFrames.removeAll(keepingCapacity: false)
     }
 
     /// 暂停动画时显示的静态图标（应用 Logo 剪影，与动物形象无关）。
@@ -142,21 +156,51 @@ enum StatusAnimal {
         return poses.map { draw(animal: animal, pose: $0) }
     }
 
+    /// 预光栅化为 2x（68×44）位图：
+    /// 1) 切帧完成后立即释放整张原图 PNG，不通过 drawingHandler 闭包长期持有 source；
+    /// 2) 菜单栏高频切帧时直接提交小位图，不再每帧在 CPU 上做 .high 插值缩放。
     private static func sprite(source: NSImage, sheet: Sheet, index: Int) -> NSImage {
         let (sourceX, sourceWidth) = sheet.frameRect(index)
-        let image = NSImage(size: NSSize(width: 34, height: 22), flipped: false) { _ in
+        let targetSize = NSSize(width: 34, height: 22)
+        let scaleFactor: CGFloat = 2
+        let pixelWidth = Int(targetSize.width * scaleFactor)
+        let pixelHeight = Int(targetSize.height * scaleFactor)
+
+        let scale = min(32 / CGFloat(sourceWidth), 20 / CGFloat(sheet.frameHeight))
+        let width = CGFloat(sourceWidth) * scale
+        let height = CGFloat(sheet.frameHeight) * scale
+        let destRect = NSRect(x: (targetSize.width - width) / 2, y: (targetSize.height - height) / 2, width: width, height: height)
+        let srcRect = NSRect(x: sourceX, y: 0, width: sourceWidth, height: sheet.frameHeight)
+
+        if let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixelWidth,
+            pixelsHigh: pixelHeight,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) {
+            rep.size = targetSize
+            NSGraphicsContext.saveGraphicsState()
+            if let ctx = NSGraphicsContext(bitmapImageRep: rep) {
+                NSGraphicsContext.current = ctx
+                ctx.imageInterpolation = .high
+                source.draw(in: destRect, from: srcRect, operation: .sourceOver, fraction: 1)
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            let image = NSImage(size: targetSize)
+            image.addRepresentation(rep)
+            image.isTemplate = true
+            return image
+        }
+
+        let image = NSImage(size: targetSize, flipped: false) { _ in
             NSGraphicsContext.current?.imageInterpolation = .high
-            // 每帧按**自身宽度**缩放后居中，而不是按统一帧宽：
-            // 不等宽雪碧图里较窄的帧（如起跳姿势）若按最大帧宽算会显得偏小。
-            let scale = min(32 / CGFloat(sourceWidth), 20 / CGFloat(sheet.frameHeight))
-            let width = CGFloat(sourceWidth) * scale
-            let height = CGFloat(sheet.frameHeight) * scale
-            source.draw(
-                in: NSRect(x: (34 - width) / 2, y: (22 - height) / 2, width: width, height: height),
-                from: NSRect(x: sourceX, y: 0,
-                             width: sourceWidth, height: sheet.frameHeight),
-                operation: .sourceOver, fraction: 1
-            )
+            source.draw(in: destRect, from: srcRect, operation: .sourceOver, fraction: 1)
             return true
         }
         image.isTemplate = true

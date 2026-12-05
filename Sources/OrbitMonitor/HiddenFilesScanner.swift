@@ -12,6 +12,7 @@ struct HiddenFileItem: Identifiable, Codable, Sendable {
     let riskLevel: DeleteRiskLevel
     let autoNoteKey: String
     var userNote: String?
+    var tagColor: DotfileTagColor?
     let isProtected: Bool
     var hasPermission: Bool
     let isSafeToClean: Bool
@@ -21,6 +22,19 @@ struct HiddenFileItem: Identifiable, Codable, Sendable {
     /// 动态获取当前语言的自动备注，语言切换后即时刷新。
     var note: String {
         DotfileKnowledgeBase.note(for: autoNoteKey, language: Localization.currentLanguage)
+    }
+
+    /// 根据风险等级与安全清理属性自动推导默认标签色。
+    var defaultTagColor: DotfileTagColor? {
+        Self.defaultTagColor(riskLevel: riskLevel, isSafeToClean: isSafeToClean)
+    }
+
+    static func defaultTagColor(riskLevel: DeleteRiskLevel, isSafeToClean: Bool) -> DotfileTagColor? {
+        switch riskLevel {
+        case .dangerous, .protected: return .red
+        case .caution: return .orange
+        case .safe: return isSafeToClean ? .green : nil
+        }
     }
 }
 
@@ -40,13 +54,16 @@ actor HiddenFilesScanner {
         .appendingPathComponent("hidden-files-cache.json")
 
     private var notes: [String: String]
+    private var tagOverrides: [String: String]
 
-    init(notes: [String: String] = [:]) {
+    init(notes: [String: String] = [:], tagOverrides: [String: String] = [:]) {
         self.notes = notes
+        self.tagOverrides = tagOverrides
     }
 
-    func updateNotes(_ notes: [String: String]) {
+    func updateMetadata(notes: [String: String], tagOverrides: [String: String]) {
         self.notes = notes
+        self.tagOverrides = tagOverrides
     }
 
     func invalidateCache() {
@@ -56,13 +73,32 @@ actor HiddenFilesScanner {
 
     func scan(
         depth: Int,
+        forceRefresh: Bool = false,
+        onDiscovered: @Sendable @escaping ([HiddenFileItem]) async -> Void = { _ in },
         progress: @Sendable @escaping (HiddenFileItem) async -> Void
     ) async -> HiddenFilesScanResult {
         let boundedDepth = max(1, min(depth, 3))
-        if let cached = loadCache(maxAgeSeconds: AppListCacheSetting.seconds, depth: boundedDepth) {
-            return cached
+        if !forceRefresh, let cached = loadCache(maxAgeSeconds: AppListCacheSetting.seconds, depth: boundedDepth) {
+            let currentNotes = self.notes
+            let currentOverrides = self.tagOverrides
+            return HiddenFilesScanResult(
+                items: cached.items.map { item in
+                    var copy = item
+                    copy.userNote = currentNotes[item.path.path]
+                    copy.tagColor = DotfileTagsStore.resolve(
+                        override: currentOverrides[item.path.path],
+                        defaultColor: item.defaultTagColor
+                    )
+                    return copy
+                },
+                totalSize: cached.totalSize,
+                homeDirectorySize: cached.homeDirectorySize,
+                previousTotalSize: cached.previousTotalSize,
+                scannedAt: cached.scannedAt
+            )
         }
 
+        let previousTotalSize = loadAnyCache()?.totalSize
         let home = FileManager.default.homeDirectoryForCurrentUser
         let urls = (try? FileManager.default.contentsOfDirectory(
             at: home,
@@ -77,9 +113,11 @@ actor HiddenFilesScanner {
         }
 
         let notes = self.notes
-        let indexedItems = topLevel.enumerated().map { index, url in
-            (index, Self.makeItem(url: url, depth: boundedDepth, notes: notes))
-        }
+        let tagOverrides = self.tagOverrides
+        let initialItems = topLevel.map { Self.makeItem(url: $0, depth: boundedDepth, notes: notes, tagOverrides: tagOverrides) }
+        await onDiscovered(initialItems)
+
+        let indexedItems = initialItems.enumerated().map { ($0.offset, $0.element) }
         let sizedItems = await withTaskGroup(
             of: (Int, HiddenFileItem).self,
             returning: [(Int, HiddenFileItem)].self
@@ -91,7 +129,7 @@ actor HiddenFilesScanner {
                 guard let (index, _) = iterator.next() else { break }
                 let url = topLevel[index]
                 group.addTask {
-                    let item = await Self.calculateSize(url: url, maxDepth: 3, displayDepth: boundedDepth, notes: notes)
+                    let item = await Self.calculateSize(url: url, maxDepth: 3, displayDepth: boundedDepth, notes: notes, tagOverrides: tagOverrides)
                     return (index, item)
                 }
             }
@@ -106,7 +144,8 @@ actor HiddenFilesScanner {
                             url: url,
                             maxDepth: 3,
                             displayDepth: boundedDepth,
-                            notes: notes
+                            notes: notes,
+                            tagOverrides: tagOverrides
                         )
                         return (nextIndex, nextItem)
                     }
@@ -115,13 +154,12 @@ actor HiddenFilesScanner {
             return completedItems
         }
 
-        var results = topLevel.map { Self.makeItem(url: $0, depth: boundedDepth, notes: notes) }
+        var results = initialItems
         for (index, item) in sizedItems {
             results[index] = item
         }
         let sortedResults = results.sorted { $0.size > $1.size }
         let totalSize = sortedResults.reduce(0) { $0 + $1.size }
-        let previousTotalSize = loadAnyCache()?.totalSize
         let result = HiddenFilesScanResult(
             items: sortedResults,
             totalSize: totalSize,
@@ -136,6 +174,7 @@ actor HiddenFilesScanner {
     func loadChildren(for directory: HiddenFileItem) async -> HiddenFileItem? {
         guard directory.isDirectory else { return nil }
         let notes = self.notes
+        let tagOverrides = self.tagOverrides
         let path = directory.path
         return await Task.detached(priority: .userInitiated) {
             var item = directory
@@ -146,15 +185,18 @@ actor HiddenFilesScanner {
                 return item
             }
             item.hasPermission = true
-            item.children = Self.childItems(url: path, depth: 1, notes: notes)
+            item.children = Self.childItems(url: path, depth: 1, notes: notes, tagOverrides: tagOverrides)
             item.sizeLoading = false
             return item
         }.value
     }
 
-    private static func makeItem(url: URL, depth: Int, notes: [String: String]) -> HiddenFileItem {
+    private static func makeItem(url: URL, depth: Int, notes: [String: String], tagOverrides: [String: String]) -> HiddenFileItem {
         let name = url.lastPathComponent
         let category = DotfileKnowledgeBase.categorize(name: name, path: url)
+        let riskLevel = DotfileKnowledgeBase.riskLevel(for: name, category: category)
+        let isSafeToClean = DotfileKnowledgeBase.isSafeToClean(name: name, category: category)
+        let defaultTag = HiddenFileItem.defaultTagColor(riskLevel: riskLevel, isSafeToClean: isSafeToClean)
         let values = try? url.resourceValues(
             forKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey, .isReadableKey]
         )
@@ -168,12 +210,13 @@ actor HiddenFilesScanner {
             size: size,
             modifiedDate: values?.contentModificationDate,
             category: category,
-            riskLevel: DotfileKnowledgeBase.riskLevel(for: name, category: category),
+            riskLevel: riskLevel,
             autoNoteKey: name,
             userNote: notes[url.path],
+            tagColor: DotfileTagsStore.resolve(override: tagOverrides[url.path], defaultColor: defaultTag),
             isProtected: DotfileKnowledgeBase.isProtected(name),
             hasPermission: values?.isReadable ?? false,
-            isSafeToClean: DotfileKnowledgeBase.isSafeToClean(name: name, category: category),
+            isSafeToClean: isSafeToClean,
             sizeLoading: isDirectory,
             children: nil
         )
@@ -183,10 +226,11 @@ actor HiddenFilesScanner {
         url: URL,
         maxDepth: Int,
         displayDepth: Int,
-        notes: [String: String]
+        notes: [String: String],
+        tagOverrides: [String: String]
     ) async -> HiddenFileItem {
         await Task.detached(priority: .userInitiated) {
-            var item = makeItem(url: url, depth: displayDepth, notes: notes)
+            var item = makeItem(url: url, depth: displayDepth, notes: notes, tagOverrides: tagOverrides)
             if item.isDirectory {
                 item.size = directorySize(url: url, maxDepth: maxDepth)
                 item.sizeLoading = false
@@ -198,7 +242,8 @@ actor HiddenFilesScanner {
     private static func childItems(
         url: URL,
         depth: Int,
-        notes: [String: String]
+        notes: [String: String],
+        tagOverrides: [String: String]
     ) -> [HiddenFileItem]? {
         guard depth > 0 else { return nil }
         let urls = (try? FileManager.default.contentsOfDirectory(
@@ -207,7 +252,7 @@ actor HiddenFilesScanner {
             options: []
         )) ?? []
         return urls.map { childURL in
-            var item = makeItem(url: childURL, depth: depth, notes: notes)
+            var item = makeItem(url: childURL, depth: depth, notes: notes, tagOverrides: tagOverrides)
             if item.isDirectory {
                 item.size = directorySize(url: childURL, maxDepth: 3)
                 item.sizeLoading = false
@@ -263,6 +308,7 @@ actor HiddenFilesScanner {
     private func loadCache(maxAgeSeconds: TimeInterval, depth: Int) -> HiddenFilesScanResult? {
         guard let cacheURL = Self.fileURL, let data = try? Data(contentsOf: cacheURL),
               let entry = try? JSONDecoder().decode(CachedResult.self, from: data),
+              entry.schemaVersion == CachedResult.currentSchemaVersion,
               entry.depth == depth,
               Date().timeIntervalSince(entry.result.scannedAt) <= maxAgeSeconds else { return nil }
         return entry.result
@@ -279,11 +325,15 @@ actor HiddenFilesScanner {
         try? FileManager.default.createDirectory(
             at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        guard let data = try? JSONEncoder().encode(CachedResult(depth: depth, result: result)) else { return }
+        guard let data = try? JSONEncoder().encode(
+            CachedResult(schemaVersion: CachedResult.currentSchemaVersion, depth: depth, result: result)
+        ) else { return }
         try? data.write(to: cacheURL, options: [.atomic])
     }
 
     private struct CachedResult: Codable {
+        static let currentSchemaVersion = 2
+        let schemaVersion: Int?
         let depth: Int
         let result: HiddenFilesScanResult
     }

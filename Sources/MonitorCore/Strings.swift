@@ -65,7 +65,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case gpuTempFormat, memoryPressureNormal, memoryPressureElevated, memoryPressureHigh, memoryCompressedSummary
     case audioOutput, audioMuted, audioMuteTooltip, audioSettingsTooltip, audioUnknownDevice
     // Hidden Files — Tab & Menu
-    case hiddenFilesTab, menuHiddenFiles, hiddenFilesHeroLabel, hiddenFilesCleanButton, hiddenFilesGuideText
+    case hiddenFilesTab, hiddenFilesHeaderTitle, menuHiddenFiles, hiddenFilesHeroLabel, hiddenFilesCleanButton, hiddenFilesGuideText
     // Hidden Files — Delete Confirmation
     case deleteConfirmSafe, deleteConfirmCaution, deleteConfirmDangerous
     case confirmMoveToTrash, confirmDangerousMove
@@ -91,8 +91,16 @@ public enum StringKey: String, CaseIterable, Sendable {
     case noMatchingHiddenFiles, itemsCountFormat, operationFailedTitle, statisticsWithCritical
     case batchCleanFailed, batchCleanTitle, batchCleanConfirm, batchCleanCancel
     case lastScanLabel, expandedSummary, collapseSummary, timeRecent, timeStale
-    // Hidden Files — Accessibility
+    // Hidden Files — Accessibility & Modal/Empty Polish
     case a11yTotalSize, a11yUndoDelete
+    case protectedFileTooltip, noSafeCachesToClean, noMatchingHiddenFilesHint
+    case statisticsSummary, criticalFilesBadge
+    case deleteSafeCacheNote, deleteSafeDSStoreNote, deleteSafeGeneralNote
+    case deleteHintRecoverable, deleteHintBackup
+    case deleteDefaultCautionWarning, deleteDefaultDangerousWarning
+    case batchCleanSubtitle, batchCleanSummary
+    case tagColorLabel, tagColorClear, tagColorAll
+    case tagRed, tagOrange, tagYellow, tagGreen, tagBlue, tagPurple, tagGray
 }
 
 public enum Strings {
@@ -471,8 +479,9 @@ public enum Strings {
         .audioMuteTooltip: "静音 / 取消静音",
         .audioSettingsTooltip: "打开声音设置（%@）",
         .audioUnknownDevice: "默认输出",
-        .hiddenFilesTab: "隐藏文件",
-        .menuHiddenFiles: "隐藏文件管理...",
+        .hiddenFilesTab: "~ 隐藏项",
+        .hiddenFilesHeaderTitle: "Home 隐藏文件",
+        .menuHiddenFiles: "Home 隐藏文件...",
         .hiddenFilesHeroLabel: "Home 目录隐藏文件",
         .hiddenFilesCleanButton: "🧹 清理安全缓存",
         .hiddenFilesGuideText: "这里列出了 Home 目录下所有隐藏文件。点击 ✏️ 添加备注，🗑 可安全删除缓存文件，右键查看更多操作。",
@@ -538,6 +547,30 @@ public enum Strings {
         .timeStale: "陈旧",
         .a11yTotalSize: "隐藏文件总占用 %@",
         .a11yUndoDelete: "撤销删除",
+        .protectedFileTooltip: "系统文件，不可删除",
+        .noSafeCachesToClean: "没有找到可安全清理的缓存文件",
+        .noMatchingHiddenFilesHint: "试试其他关键词？",
+        .statisticsSummary: "共 %d 个隐藏项 · 占用 %@",
+        .criticalFilesBadge: "⚠️ %d 个关键文件",
+        .deleteSafeCacheNote: "这是缓存数据，删除后相关工具会在下次使用时自动重建，不影响功能。",
+        .deleteSafeDSStoreNote: "Finder 自动生成的目录元数据，删除后系统会自动重建，完全安全。",
+        .deleteSafeGeneralNote: "此文件删除后如有需要可重新生成或配置，风险较低。",
+        .deleteHintRecoverable: "文件将移到废纸篓，可从废纸篓恢复",
+        .deleteHintBackup: "此操作会将文件移到废纸篓，但强烈建议先备份",
+        .deleteDefaultCautionWarning: "删除后可能导致相关工具或配置失效，建议先备份再删除。",
+        .deleteDefaultDangerousWarning: "此文件包含敏感密钥或凭证，删除后可能导致连接中断且难以恢复。",
+        .batchCleanSubtitle: "以下缓存文件可安全删除，相关工具会在下次使用时自动重建",
+        .batchCleanSummary: "预计释放 %@ · 共 %d 个文件",
+        .tagColorLabel: "标签",
+        .tagColorClear: "清除标签",
+        .tagColorAll: "全部标签",
+        .tagRed: "红色",
+        .tagOrange: "橙色",
+        .tagYellow: "黄色",
+        .tagGreen: "绿色",
+        .tagBlue: "蓝色",
+        .tagPurple: "紫色",
+        .tagGray: "灰色",
     ]
 
     static let hant: [StringKey: String] = [
@@ -895,8 +928,9 @@ public enum Strings {
         .audioMuteTooltip: "靜音 / 取消靜音",
         .audioSettingsTooltip: "開啟聲音設定（%@）",
         .audioUnknownDevice: "預設輸出",
-        .hiddenFilesTab: "隱藏檔案",
-        .menuHiddenFiles: "隱藏檔案管理...",
+        .hiddenFilesTab: "~ 隱藏項",
+        .hiddenFilesHeaderTitle: "Home 隱藏檔案",
+        .menuHiddenFiles: "Home 隱藏檔案...",
         .hiddenFilesHeroLabel: "Home 目錄隱藏檔案",
         .hiddenFilesCleanButton: "🧹 清理安全快取",
         .hiddenFilesGuideText: "這裡列出了 Home 目錄下所有隱藏檔案。點擊 ✏️ 新增備註，🗑 可安全刪除快取檔案，右鍵查看更多操作。",
@@ -962,6 +996,30 @@ public enum Strings {
         .timeStale: "陳舊",
         .a11yTotalSize: "隱藏檔案總佔用 %@",
         .a11yUndoDelete: "復原刪除",
+        .protectedFileTooltip: "系統檔案，不可刪除",
+        .noSafeCachesToClean: "沒有找到可安全清理的快取檔案",
+        .noMatchingHiddenFilesHint: "試試其他關鍵字？",
+        .statisticsSummary: "共 %d 個隱藏項 · 佔用 %@",
+        .criticalFilesBadge: "⚠️ %d 個關鍵檔案",
+        .deleteSafeCacheNote: "這是快取資料，刪除後相關工具會在下次使用時自動重建，不影響功能。",
+        .deleteSafeDSStoreNote: "Finder 自動產生的目錄中繼資料，刪除後系統會自動重建，完全安全。",
+        .deleteSafeGeneralNote: "此檔案刪除後如有需要可重新產生或設定，風險較低。",
+        .deleteHintRecoverable: "檔案將移到垃圾桶，可從垃圾桶復原",
+        .deleteHintBackup: "此操作會將檔案移到垃圾桶，但強烈建議先備份",
+        .deleteDefaultCautionWarning: "刪除後可能導致相關工具或設定失效，建議先備份再刪除。",
+        .deleteDefaultDangerousWarning: "此檔案包含敏感金鑰或憑證，刪除後可能導致連線中斷且難以復原。",
+        .batchCleanSubtitle: "以下快取檔案可安全刪除，相關工具會在下次使用時自動重建",
+        .batchCleanSummary: "預計釋放 %@ · 共 %d 個檔案",
+        .tagColorLabel: "標籤",
+        .tagColorClear: "清除標籤",
+        .tagColorAll: "全部標籤",
+        .tagRed: "紅色",
+        .tagOrange: "橙色",
+        .tagYellow: "黃色",
+        .tagGreen: "綠色",
+        .tagBlue: "藍色",
+        .tagPurple: "紫色",
+        .tagGray: "灰色",
     ]
 
     static let en: [StringKey: String] = [
@@ -1319,8 +1377,9 @@ public enum Strings {
         .audioMuteTooltip: "Mute / Unmute",
         .audioSettingsTooltip: "Sound Settings (%@)",
         .audioUnknownDevice: "Default Output",
-        .hiddenFilesTab: "Hidden Files",
-        .menuHiddenFiles: "Hidden Files...",
+        .hiddenFilesTab: "~ Hidden",
+        .hiddenFilesHeaderTitle: "Home Dotfiles",
+        .menuHiddenFiles: "Home Dotfiles...",
         .hiddenFilesHeroLabel: "Home Directory Hidden Files",
         .hiddenFilesCleanButton: "🧹 Clean Safe Caches",
         .hiddenFilesGuideText: "All hidden files in your Home directory are listed here. Click ✏️ to add notes, 🗑 to safely remove caches, right-click for more.",
@@ -1386,5 +1445,29 @@ public enum Strings {
         .timeStale: "Stale",
         .a11yTotalSize: "Hidden files total size %@",
         .a11yUndoDelete: "Undo delete",
+        .protectedFileTooltip: "System file, cannot be deleted",
+        .noSafeCachesToClean: "No safe cache files found to clean",
+        .noMatchingHiddenFilesHint: "Try a different keyword?",
+        .statisticsSummary: "%d hidden items · %@",
+        .criticalFilesBadge: "⚠️ %d critical",
+        .deleteSafeCacheNote: "This is cache data. Related tools will rebuild it automatically when needed.",
+        .deleteSafeDSStoreNote: "Finder directory metadata. macOS recreates it automatically and safely.",
+        .deleteSafeGeneralNote: "This file can be recreated or reconfigured if needed. Low risk.",
+        .deleteHintRecoverable: "Moved to Trash — can be restored from Trash",
+        .deleteHintBackup: "Moved to Trash, but backing up first is strongly recommended",
+        .deleteDefaultCautionWarning: "Deleting this may break related tools or configs. Back up first.",
+        .deleteDefaultDangerousWarning: "Contains sensitive keys or credentials. Deletion may disrupt access and be hard to recover.",
+        .batchCleanSubtitle: "These cache files can be safely removed and will be rebuilt automatically.",
+        .batchCleanSummary: "Estimated %@ freed · %d items",
+        .tagColorLabel: "Tag",
+        .tagColorClear: "Clear Tag",
+        .tagColorAll: "All Tags",
+        .tagRed: "Red",
+        .tagOrange: "Orange",
+        .tagYellow: "Yellow",
+        .tagGreen: "Green",
+        .tagBlue: "Blue",
+        .tagPurple: "Purple",
+        .tagGray: "Gray",
     ]
 }

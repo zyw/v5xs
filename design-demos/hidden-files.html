@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>隐藏文件管理 · OrbitMonitor 原型 v1.1</title>
+<style>
+:root{--bg:#131a17;--panel:#1b2520;--panel2:#202c26;--ink:#e8f0ea;--muted:#9db0a4;--faint:#70847a;--mint:#86d2a8;--ok:#7fd69f;--warn:#e9c06a;--danger:#d97f6f;--blue:#85bfeb;--purple:#b8a0e0;--cyan:#6ecfcc;--red:#e07060}
+*{box-sizing:border-box;margin:0;padding:0}body{background:#0c110f;color:var(--ink);font-family:"Avenir Next","PingFang SC",-apple-system,sans-serif;-webkit-font-smoothing:antialiased;display:grid;place-items:center;min-height:100vh;padding:24px}
+button,input,textarea{font:inherit;color:inherit;border:0;outline:0;background:transparent}button{cursor:pointer}
+.win{width:1080px;height:800px;display:flex;flex-direction:column;background:var(--bg);border:1px solid #31403a;border-radius:18px;overflow:hidden;box-shadow:0 34px 110px #000a}
+.titlebar{display:flex;align-items:center;height:44px;padding:0 16px;flex:none;background:#161f1b;border-bottom:1px solid #27362f;position:relative}
+.lights{display:flex;gap:8px}.light{width:12px;height:12px;border-radius:50%}.r{background:#e0705f}.y{background:#e2b04a}.g{background:#63c554}
+.title{position:absolute;inset:0;display:grid;place-items:center;color:#8da196;font-size:12px;pointer-events:none}
+.header{display:flex;align-items:center;justify-content:space-between;padding:16px 28px 0;flex:none}
+.header-left{display:flex;align-items:center;gap:12px}
+.app-icon{width:36px;height:36px;border-radius:9px;background:linear-gradient(145deg,#3d6b52,#1a3828);display:grid;place-items:center;font-size:18px;font-weight:800;color:var(--mint);box-shadow:inset 0 1px 2px #ffffff30}
+.app-name{font-size:15px;font-weight:700}.app-label{font-size:15px;font-weight:700;color:var(--mint);margin-left:4px}
+.tabs{display:flex;padding:3px;background:#1d2822;border:1px solid #2d3d35;border-radius:11px}
+.tabs button{padding:8px 20px;border-radius:8px;font-size:13px;font-weight:600;color:#9fb3a7;transition:all .15s}
+.tabs .on{background:#2c4436;color:#e6f5ec}.tabs button:not(.on):hover{color:#c8ddd0}
+
+/* Hero */
+.hero{display:flex;align-items:flex-end;justify-content:space-between;padding:20px 28px 14px;flex:none}
+.hero-left .hero-label{font-size:12px;color:var(--faint);letter-spacing:.04em}
+.hero-metric{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+.hero-num{font-size:46px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#eef7f0;line-height:1}
+.hero-unit{font-size:15px;color:var(--muted);font-weight:600}
+.hero-badge{font-size:12.5px;color:var(--mint);font-weight:700;background:rgba(134,210,168,.14);padding:3px 11px;border-radius:999px;margin-left:2px}
+.hero-ratio{font-size:11.5px;color:var(--faint);margin-top:4px;font-variant-numeric:tabular-nums}
+.hero-right{display:flex;align-items:center;gap:8px}
+.search-box{display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid #2d3d35;border-radius:11px;background:#1b2520;transition:all .18s;width:240px}
+.search-box:focus-within{border-color:#3d6651;background:#1e2a24}
+.search-box input{flex:1;font-size:12.5px;color:var(--ink);min-width:0}.search-box input::placeholder{color:#6a7d72}
+.search-icon{font-size:13px;color:#6a7d72;flex:none}
+.clean-btn{height:38px;padding:0 14px;border:1px solid rgba(134,210,168,.25);border-radius:11px;background:rgba(134,210,168,.08);color:var(--mint);font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px;transition:all .15s;white-space:nowrap}
+.clean-btn:hover{background:rgba(134,210,168,.15);border-color:rgba(134,210,168,.4)}
+.refresh-btn{width:38px;height:38px;border:1px solid #2d3d35;border-radius:11px;background:#1b2520;color:var(--mint);font-size:16px;display:grid;place-items:center;transition:transform .4s;flex:none}
+.refresh-btn:hover{border-color:#3d6651}.refresh-btn:active{transform:rotate(360deg)}
+
+/* Info line */
+.info-line{display:flex;align-items:center;justify-content:space-between;padding:0 28px 12px;flex:none;flex-wrap:wrap;gap:8px}
+.info-left{font-size:12px;color:var(--muted)}.info-left b{color:#dfe9e0;font-weight:650}
+.info-right{display:flex;align-items:center;gap:12px}
+.sort{display:flex;gap:3px}.sort button{padding:3px 7px;border-radius:5px;font-size:11.5px;font-weight:600;color:#83978b;transition:color .15s}
+.sort .on{color:var(--mint)}.sort .on::after{content:" ↑";font-size:9px}
+.sort-sep{width:1px;height:13px;background:#2d3d35}
+.filter-pills{display:flex;gap:3px}
+.filter-pill{padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;color:var(--faint);border:1px solid transparent;transition:all .12s}
+.filter-pill:hover{color:var(--muted);border-color:#2d3d35}
+.filter-pill.on{color:var(--mint);background:rgba(134,210,168,.1);border-color:rgba(134,210,168,.2)}
+
+/* List */
+.list{flex:1;overflow-y:auto;padding:0 22px 10px}
+.list::-webkit-scrollbar{width:4px}.list::-webkit-scrollbar-thumb{background:rgba(134,210,168,.2);border-radius:99px}
+
+/* Row */
+.row{display:grid;grid-template-columns:40px minmax(90px,140px) 1fr 85px 68px 88px;gap:8px;align-items:center;padding:12px 16px;border-radius:13px;background:var(--panel);border:1px solid transparent;margin-bottom:6px;transition:all .12s}
+.row:hover{background:var(--panel2);border-color:#2d3d35}
+.row.critical{border-left:3px solid var(--warn)}
+.row.deleting{opacity:.35;transform:scale(.98);transition:all .3s}
+.row.protected .del-btn{opacity:.3;cursor:not-allowed}
+.row.protected .del-btn:hover{background:transparent;color:var(--faint)}
+.icon-cell{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:16px}
+.name-cell{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name-sub{font-size:10.5px;color:var(--faint);margin-top:1px}
+.name-sub .abandoned{color:var(--warn);margin-left:4px}
+.note-cell{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-cell .user-note{color:var(--mint);font-style:italic}
+.note-cell .critical-warn{color:var(--warn);font-weight:600}
+.size-cell{text-align:right}.size-val{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;color:#dde8dd}
+.size-label{font-size:9.5px;color:var(--faint);margin-top:1px}
+.date-cell{text-align:center}
+.date-pill{display:inline-block;font-size:10.5px;padding:3px 8px;border-radius:999px;font-weight:600}
+.date-pill.normal{background:rgba(157,176,164,.1);color:var(--muted)}
+.date-pill.stale{background:rgba(233,192,106,.1);color:var(--warn)}
+.date-pill.recent{background:rgba(127,214,159,.1);color:var(--ok)}
+.action-cell{display:flex;gap:2px;justify-content:flex-end}
+.act-btn{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:12px;color:var(--faint);transition:all .12s;position:relative}
+.act-btn:hover{background:rgba(134,210,168,.12);color:var(--mint)}
+.act-btn.del-btn:hover{background:rgba(217,127,111,.15);color:var(--danger)}
+.act-btn[disabled]{opacity:.3;cursor:not-allowed}.act-btn[disabled]:hover{background:transparent;color:var(--faint)}
+/* Tooltip for disabled delete */
+.act-btn .tip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#2a3830;color:var(--muted);font-size:10.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:5}
+.act-btn:hover .tip{display:block}
+
+/* Expanded children */
+.children{margin:0 16px 6px 56px;padding:8px 12px;border-left:2px solid #2d3d35;border-radius:0 10px 10px 0;background:rgba(27,37,32,.5)}
+.child-row{display:grid;grid-template-columns:1fr 80px 68px;gap:8px;align-items:center;padding:5px 0;font-size:11.5px}
+.child-row .cn{color:var(--ink);font-weight:600}.child-row .cs{text-align:right;color:#c4d6c7;font-variant-numeric:tabular-nums}
+.child-row .cd{text-align:center;color:var(--muted);font-size:10.5px}
+.fold-bar{display:flex;align-items:center;justify-content:space-between;margin:-2px 16px 4px 56px;padding:5px 10px;border-radius:8px;background:#1c2822;font-size:11px;color:var(--muted)}
+.fold-bar button{color:var(--mint);font-size:11px;font-weight:600}
+
+/* Icon colors */
+.ic-shell{background:rgba(134,210,168,.15);color:var(--mint)}.ic-dev{background:rgba(133,191,235,.15);color:var(--blue)}
+.ic-ide{background:rgba(184,160,224,.15);color:var(--purple)}.ic-cache{background:rgba(233,192,106,.15);color:var(--warn)}
+.ic-container{background:rgba(110,207,204,.15);color:var(--cyan)}.ic-security{background:rgba(224,112,96,.15);color:var(--red)}
+.ic-cloud{background:rgba(133,191,235,.12);color:#8cc8e8}.ic-xdg{background:rgba(157,176,164,.12);color:var(--muted)}
+.ic-other{background:rgba(157,176,164,.08);color:var(--faint)}
+
+/* Footer */
+.footer{flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 28px;background:#171f1b;border-top:1px solid #27362f;font-size:11.5px;color:var(--muted)}
+.footer b{color:#cad9cc;font-weight:650}
+
+/* Modal */
+.modal-back{position:fixed;inset:0;z-index:10;background:rgba(7,12,10,.7);display:none;place-items:center;backdrop-filter:blur(4px)}
+.modal-back.show{display:grid}
+.modal{width:480px;padding:0;border:1px solid #4c6858;border-radius:18px;background:#1d2822;box-shadow:0 30px 90px #000a;overflow:hidden}
+.modal.danger-modal{border-color:#6b3530}
+.modal-header{padding:20px 22px 0;display:flex;align-items:flex-start;gap:12px}
+.modal-icon{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:20px;flex:none}
+.modal-icon.warn{background:rgba(233,192,106,.15);color:var(--warn)}.modal-icon.danger{background:rgba(224,112,96,.15);color:var(--red)}
+.modal-icon.safe{background:rgba(134,210,168,.15);color:var(--mint)}.modal-icon.clean{background:rgba(134,210,168,.15);color:var(--mint)}
+.modal-title{font-size:16px;font-weight:700;line-height:1.3}.modal-subtitle{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
+.modal-body{padding:14px 22px}
+.modal-file-info{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;background:#131d18;border:1px solid #27362f}
+.modal-file-icon{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:14px;flex:none}
+.modal-file-name{font-size:13px;font-weight:700}.modal-file-path{font-size:10.5px;color:var(--faint);font-family:ui-monospace,Menlo,monospace;margin-top:1px}
+.modal-file-size{margin-left:auto;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums;color:#dde8dd;flex:none}
+.warning-box{margin-top:12px;padding:10px 12px;border-radius:9px;font-size:11.5px;line-height:1.6;display:flex;gap:8px;align-items:flex-start}
+.warning-box.critical-warn{background:rgba(224,112,96,.1);border:1px solid rgba(224,112,96,.2);color:#f0a89e}
+.warning-box.normal-warn{background:rgba(233,192,106,.08);border:1px solid rgba(233,192,106,.15);color:var(--warn)}
+.warning-box.safe-note{background:rgba(134,210,168,.08);border:1px solid rgba(134,210,168,.15);color:var(--mint)}
+.warning-box .warn-icon{font-size:14px;flex:none;margin-top:1px}
+.consequence-list{margin-top:8px;padding:0;list-style:none}
+.consequence-list li{padding:4px 0;font-size:11px;color:#c8b8a8;display:flex;gap:5px;align-items:flex-start}
+.consequence-list li::before{content:"•";color:var(--danger);font-weight:700;flex:none}
+.modal-actions{display:flex;align-items:center;justify-content:space-between;padding:14px 22px 18px;gap:8px}
+.modal-actions-left{font-size:11px;color:var(--faint)}
+.modal-actions-right{display:flex;gap:7px}
+.modal-actions button{padding:8px 16px;border-radius:9px;font-size:12px;font-weight:600;transition:all .12s}
+.btn-modal-cancel{background:#2a3830;color:var(--muted)}.btn-modal-cancel:hover{background:#35493c;color:var(--ink)}
+.btn-modal-delete{background:var(--danger);color:#fff5f0;min-width:110px}.btn-modal-delete:hover{background:#c46b5c}
+.btn-modal-delete.critical-del{background:#c0392b}.btn-modal-delete.critical-del:hover{background:#a93226}
+.btn-modal-clean{background:var(--mint);color:#0e2618;min-width:110px}.btn-modal-clean:hover{background:#9ae0b8}
+
+/* Clean preview list */
+.clean-list{max-height:200px;overflow-y:auto;margin-top:10px}
+.clean-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #2d3d35;font-size:11.5px}
+.clean-item .ci-name{color:var(--ink);font-weight:600}.clean-item .ci-size{color:var(--muted);font-variant-numeric:tabular-nums}
+.clean-total{margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(134,210,168,.08);font-size:12px;color:var(--mint);font-weight:600;text-align:center}
+
+/* Note popover */
+.popover-back{position:fixed;inset:0;z-index:10;background:rgba(7,12,10,.6);display:none;place-items:center}
+.popover-back.show{display:grid}
+.popover{width:400px;padding:20px 22px;border:1px solid #4c6858;border-radius:15px;background:#1d2822;box-shadow:0 24px 70px #000a}
+.popover h3{font-size:15px;margin-bottom:3px;font-weight:700}
+.popover .path{font-size:11px;color:var(--faint);font-family:ui-monospace,Menlo,monospace;margin-bottom:12px}
+.popover textarea{width:100%;height:64px;padding:9px 11px;border-radius:9px;background:#131d18;border:1px solid #2d3d35;color:var(--ink);font-size:12.5px;resize:none;transition:border-color .15s}
+.popover textarea:focus{border-color:#3d6651}.popover textarea::placeholder{color:var(--faint)}
+.popover-acts{display:flex;justify-content:flex-end;gap:7px;margin-top:12px}
+.popover-acts button{padding:7px 14px;border-radius:8px;font-size:12px;font-weight:600}
+.btn-cancel{background:#2a3830;color:var(--muted)}.btn-cancel:hover{background:#35493c;color:var(--ink)}
+.btn-save{background:var(--mint);color:#0e2618}.btn-save:hover{background:#9ae0b8}
+
+/* Context menu */
+.ctx-menu{position:fixed;z-index:15;min-width:200px;padding:5px 0;border-radius:10px;background:#1d2822;border:1px solid #3d5048;box-shadow:0 16px 50px #000a;display:none}
+.ctx-menu.show{display:block}
+.ctx-item{display:flex;align-items:center;gap:8px;padding:7px 14px;font-size:12px;color:var(--ink);cursor:pointer;transition:background .1s}
+.ctx-item:hover{background:rgba(134,210,168,.1)}
+.ctx-item .ctx-icon{width:16px;text-align:center;font-size:12px;color:var(--faint)}
+.ctx-item.ctx-danger{color:var(--danger)}.ctx-item.ctx-danger:hover{background:rgba(217,127,111,.1)}
+.ctx-item.ctx-disabled{color:var(--faint);cursor:not-allowed}.ctx-item.ctx-disabled:hover{background:transparent}
+.ctx-sep{height:1px;margin:4px 10px;background:#2d3d35}
+
+/* Empty state */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;color:var(--faint);font-size:13px;gap:6px}
+.empty-icon{font-size:36px;opacity:.4}.empty-hint{font-size:11.5px;color:var(--faint);opacity:.7}
+
+/* Guide banner */
+.guide-banner{display:flex;align-items:center;gap:10px;margin:0 22px 10px;padding:10px 14px;border-radius:10px;background:rgba(134,210,168,.08);border:1px solid rgba(134,210,168,.15);font-size:12px;color:var(--mint);line-height:1.5;animation:fadeIn .3s}
+.guide-banner .guide-icon{font-size:16px;flex:none}
+.guide-banner .guide-text{flex:1}
+.guide-banner .guide-dismiss{padding:4px 12px;border-radius:7px;background:rgba(134,210,168,.15);color:var(--mint);font-size:11.5px;font-weight:600;flex:none;transition:background .12s}
+.guide-banner .guide-dismiss:hover{background:rgba(134,210,168,.25)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+/* Hover preview tooltip */
+.hover-preview{position:fixed;z-index:12;max-width:360px;padding:10px 12px;border-radius:8px;background:rgba(19,26,23,.95);border:1px solid #3d5048;box-shadow:0 12px 40px #000a;pointer-events:none;opacity:0;transition:opacity .15s;font-size:11.5px;line-height:1.55}
+.hover-preview.show{opacity:1}
+.hover-preview .hp-path{font-family:ui-monospace,Menlo,monospace;color:var(--mint);font-size:11px;word-break:break-all;margin-bottom:4px}
+.hover-preview .hp-note{color:var(--ink);margin-bottom:3px}
+.hover-preview .hp-size{color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Size loading pulse */
+.size-loading{color:var(--faint);font-size:11px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:.8}}
+.size-fadein{animation:sizeIn .25s ease-out}
+@keyframes sizeIn{from{opacity:0}to{opacity:1}}
+
+/* Undo button in toast */
+.toast .undo-btn{margin-left:10px;padding:2px 10px;border-radius:5px;background:rgba(0,0,0,.15);color:inherit;font-size:11.5px;font-weight:700;cursor:pointer;border:0}
+.toast .undo-btn:hover{background:rgba(0,0,0,.25)}
+
+/* Footer delta */
+.footer-delta{font-weight:600;margin-left:8px}
+.footer-delta.decrease{color:var(--ok)}.footer-delta.increase{color:var(--warn)}.footer-delta.same{color:var(--faint)}
+
+/* Skeleton */
+.skeleton{display:flex;flex-direction:column;gap:8px;padding:16px 28px}
+.sk-row{height:50px;border-radius:13px;background:linear-gradient(90deg,var(--panel) 25%,var(--panel2) 50%,var(--panel) 75%);background-size:200% 100%;animation:shimmer 1.5s infinite}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.loading-text{text-align:center;color:var(--faint);font-size:12px;margin-top:6px}
+
+/* Toast */
+.toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:20;padding:9px 16px;border-radius:9px;font-size:12px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}.toast.success{background:#d9f0df;color:#183726}.toast.warning{background:#fef3d5;color:#6b4e0a}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="titlebar"><div class="lights"><span class="light r"></span><span class="light y"></span><span class="light g"></span></div><div class="title">v5xs · 软件卸载</div></div>
+  <div class="header">
+    <div class="header-left"><div class="app-icon">V</div><span class="app-name">v5xs</span><span class="app-label">软件卸载</span></div>
+    <div class="tabs"><button onclick="switchTab('uninstall')">卸载</button><button onclick="switchTab('startup')">启动项</button><button class="on" onclick="switchTab('hidden')">隐藏文件</button></div>
+  </div>
+  <div class="hero">
+    <div class="hero-left">
+      <div class="hero-label">Home 目录隐藏文件</div>
+      <div class="hero-metric"><span class="hero-num" id="heroNum">--</span><span class="hero-unit">GB</span><span class="hero-badge" id="heroBadge">--</span></div>
+      <div class="hero-ratio" id="heroRatio"></div>
+    </div>
+    <div class="hero-right">
+      <label class="search-box"><span class="search-icon">🔍</span><input id="searchInput" placeholder="搜索文件名或备注" oninput="onSearch(this.value)"></label>
+      <button class="clean-btn" onclick="openCleanModal()">🧹 清理安全缓存</button>
+      <button class="refresh-btn" onclick="refreshScan()" title="重新扫描">↻</button>
+    </div>
+  </div>
+  <div class="info-line">
+    <div class="info-left" id="infoLeft"></div>
+    <div class="info-right">
+      <div class="filter-pills">
+        <button class="filter-pill on" data-filter="all" onclick="setFilter('all')">全部</button>
+        <button class="filter-pill" data-filter="config" onclick="setFilter('config')">配置文件</button>
+        <button class="filter-pill" data-filter="cache" onclick="setFilter('cache')">缓存数据</button>
+        <button class="filter-pill" data-filter="security" onclick="setFilter('security')">⚠️ 关键</button>
+      </div>
+      <div class="sort-sep"></div>
+      <div class="sort">
+        <button class="on" data-sort="size" onclick="setSort('size')">占用体积</button>
+        <button data-sort="name" onclick="setSort('name')">名称</button>
+        <button data-sort="date" onclick="setSort('date')">最近使用</button>
+        <button data-sort="category" onclick="setSort('category')">类别</button>
+      </div>
+    </div>
+  </div>
+  <div class="list" id="list"><div class="skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="loading-text">正在扫描 Home 目录...</div></div></div>
+  <div class="footer"><span id="footerInfo"></span><span id="footerTime"></span></div>
+</div>
+
+<!-- Guide Banner (injected by JS) -->
+<div id="guideBannerSlot"></div>
+
+<!-- Hover Preview -->
+<div class="hover-preview" id="hoverPreview"><div class="hp-path" id="hpPath"></div><div class="hp-note" id="hpNote"></div><div class="hp-size" id="hpSize"></div></div>
+
+<!-- Delete Modal -->
+<div class="modal-back" id="deleteModal"><div class="modal" id="delModalInner">
+  <div class="modal-header"><div class="modal-icon" id="delIcon">🗑</div><div><div class="modal-title" id="delTitle"></div><div class="modal-subtitle" id="delSub"></div></div></div>
+  <div class="modal-body">
+    <div class="modal-file-info"><div class="modal-file-icon" id="delFI">📁</div><div><div class="modal-file-name" id="delFN"></div><div class="modal-file-path" id="delFP"></div></div><div class="modal-file-size" id="delFS"></div></div>
+    <div id="delWarn"></div>
+  </div>
+  <div class="modal-actions"><div class="modal-actions-left" id="delHint"></div><div class="modal-actions-right"><button class="btn-modal-cancel" onclick="closeModal('deleteModal')">取消</button><button class="btn-modal-delete" id="delBtn" onclick="confirmDelete()">移到废纸篓</button></div></div>
+</div></div>
+
+<!-- Clean Modal -->
+<div class="modal-back" id="cleanModal"><div class="modal">
+  <div class="modal-header"><div class="modal-icon clean">🧹</div><div><div class="modal-title">清理安全缓存</div><div class="modal-subtitle">以下缓存文件可安全删除，相关工具会在下次使用时自动重建</div></div></div>
+  <div class="modal-body"><div class="clean-list" id="cleanList"></div><div class="clean-total" id="cleanTotal"></div></div>
+  <div class="modal-actions"><div class="modal-actions-left">仅清理缓存类文件，不涉及配置和密钥</div><div class="modal-actions-right"><button class="btn-modal-cancel" onclick="closeModal('cleanModal')">取消</button><button class="btn-modal-clean" onclick="confirmClean()">清理选中文件</button></div></div>
+</div></div>
+
+<!-- Note Popover -->
+<div class="popover-back" id="notePopover"><div class="popover">
+  <h3 id="noteTitle"></h3><div class="path" id="notePath"></div>
+  <textarea id="noteInput" placeholder="添加你的备注...（Enter 保存，Esc 取消）"></textarea>
+  <div class="popover-acts"><button class="btn-cancel" onclick="closeNoteEditor()">取消</button><button class="btn-save" onclick="saveNote()">保存</button></div>
+</div></div>
+
+<!-- Context Menu -->
+<div class="ctx-menu" id="ctxMenu"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+var HOME_TOTAL_GB = 85.2;
+var LAST_SCAN_TOTAL = 12.8 * 1073741824; // simulated previous scan total (12.8 GB)
+var guideDismissed = false;
+var undoStack = []; // {name, file, timeout}
+var hoverTimer = null;
+var sizeLoadingSet = new Set(); // directories still calculating size
+var hiddenFiles = [
+  {name:".npm",isDir:true,size:3435973837,modified:daysAgo(3),category:"cache",autoNote:"Node.js 包管理器缓存，可安全清理",critical:false,protected:false,safeClean:true},
+  {name:".docker",isDir:true,size:2254857830,modified:daysAgo(7),category:"container",autoNote:"Docker 容器镜像与配置数据",critical:false,protected:false,safeClean:false},
+  {name:".cache",isDir:true,size:1932735283,modified:daysAgo(5),category:"xdg",autoNote:"XDG 应用缓存目录，通常可安全清理",critical:false,protected:false,safeClean:true,
+    children:[{name:"pip",size:805306368,modified:daysAgo(5)},{name:"yarn",size:314572800,modified:daysAgo(10)},{name:"homebrew",size:209715200,modified:daysAgo(3)},{name:"其他",size:603979776,modified:daysAgo(1)}]},
+  {name:".orbstack",isDir:true,size:1610612736,modified:daysAgo(1),category:"container",autoNote:"OrbStack Linux 虚拟机与容器数据",critical:false,protected:false,safeClean:false},
+  {name:".local",isDir:true,size:858993459,modified:daysAgo(2),category:"xdg",autoNote:"XDG 本地数据目录（pip、share 等）",critical:false,protected:false,safeClean:false},
+  {name:".pyenv",isDir:true,size:536870912,modified:daysAgo(30),category:"dev",autoNote:"Python 多版本管理器及已安装版本",critical:false,protected:false,safeClean:false},
+  {name:".cargo",isDir:true,size:429496730,modified:daysAgo(14),category:"dev",autoNote:"Rust Cargo 包管理器注册表与缓存",critical:false,protected:false,safeClean:true},
+  {name:".config",isDir:true,size:268435456,modified:daysAgo(4),category:"xdg",autoNote:"XDG 配置目录，各应用配置文件集中存放",critical:false,protected:false,safeClean:false},
+  {name:".gradle",isDir:true,size:214748365,modified:daysAgo(60),category:"dev",autoNote:"Gradle 构建工具缓存与依赖",critical:false,protected:false,safeClean:true},
+  {name:".nvm",isDir:true,size:178257920,modified:daysAgo(20),category:"dev",autoNote:"Node.js 版本管理器及已安装版本",critical:false,protected:false,safeClean:false},
+  {name:".vscode",isDir:true,size:134217728,modified:daysAgo(2),category:"ide",autoNote:"VS Code 扩展与工作区配置",critical:false,protected:false,safeClean:false},
+  {name:".Trash",isDir:true,size:104857600,modified:daysAgo(1),category:"other",autoNote:"废纸篓（系统目录）",critical:false,protected:true,safeClean:false},
+  {name:".cocoapods",isDir:true,size:89755648,modified:daysAgo(90),category:"dev",autoNote:"CocoaPods iOS 依赖管理器缓存",critical:false,protected:false,safeClean:true},
+  {name:".emacs.d",isDir:true,size:67108864,modified:daysAgo(400),category:"ide",autoNote:"Emacs 编辑器配置与包目录",critical:false,protected:false,safeClean:false},
+  {name:".rbenv",isDir:true,size:52428800,modified:daysAgo(120),category:"dev",autoNote:"Ruby 版本管理器及已安装版本",critical:false,protected:false,safeClean:false},
+  {name:".conda",isDir:true,size:41943040,modified:daysAgo(45),category:"dev",autoNote:"Conda 包管理器环境",critical:false,protected:false,safeClean:false},
+  {name:".syncthing",isDir:true,size:33554432,modified:daysAgo(5),category:"cloud",autoNote:"Syncthing 文件同步配置与索引",critical:false,protected:false,safeClean:false},
+  {name:".kube",isDir:true,size:2097152,modified:daysAgo(15),category:"security",autoNote:"Kubernetes 集群配置与凭证",critical:true,protected:false,safeClean:false},
+  {name:".ssh",isDir:true,size:12288,modified:daysAgo(30),category:"security",autoNote:"SSH 密钥与配置目录，包含私钥",critical:true,protected:false,safeClean:false},
+  {name:".gnupg",isDir:true,size:16384,modified:daysAgo(90),category:"security",autoNote:"GPG 密钥环，删除后无法解密/签名",critical:true,protected:false,safeClean:false},
+  {name:".aws",isDir:true,size:8192,modified:daysAgo(10),category:"security",autoNote:"AWS CLI 凭证与配置",critical:true,protected:false,safeClean:false},
+  {name:".zshrc",isDir:false,size:4301,modified:daysAgo(2),category:"shell",autoNote:"Zsh shell 配置文件，定义别名与环境变量",critical:true,protected:false,safeClean:false},
+  {name:".gitconfig",isDir:false,size:1856,modified:daysAgo(8),category:"dev",autoNote:"Git 全局配置（用户名、邮箱、别名）",critical:true,protected:false,safeClean:false},
+  {name:".bash_profile",isDir:false,size:1240,modified:daysAgo(200),category:"shell",autoNote:"Bash shell 登录配置文件",critical:true,protected:false,safeClean:false},
+  {name:".zsh_history",isDir:false,size:524288,modified:daysAgo(0),category:"shell",autoNote:"Zsh 命令历史记录",critical:false,protected:false,safeClean:false},
+  {name:".npmrc",isDir:false,size:512,modified:daysAgo(60),category:"dev",autoNote:"npm 全局配置（registry、token 等）",critical:false,protected:false,safeClean:false},
+  {name:".DS_Store",isDir:false,size:6148,modified:daysAgo(1),category:"other",autoNote:"Finder 目录元数据，可安全删除",critical:false,protected:false,safeClean:true},
+  {name:".vimrc",isDir:false,size:2048,modified:daysAgo(365),category:"ide",autoNote:"Vim 编辑器配置文件",critical:false,protected:false,safeClean:false},
+  {name:".rclone",isDir:true,size:4096,modified:daysAgo(40),category:"cloud",autoNote:"rclone 云存储挂载配置",critical:false,protected:false,safeClean:false},
+  {name:".CFUserTextEncoding",isDir:false,size:12,modified:daysAgo(500),category:"other",autoNote:"macOS 系统文本编码设置",critical:false,protected:true,safeClean:false},
+];
+var userNotes={".npm":"node 缓存，可以定期 npm cache clean --force",".zshrc":"加了 starship prompt + fzf + zoxide",".docker":"OrbStack 的数据在这里，不是 Docker Desktop"};
+var expanded=new Set(),deletingItem=null,editingItem=null;
+var currentSort="size",currentFilter="all",searchQuery="";
+
+var criticalWarnings={
+  ".ssh":{title:"⛔ 高危操作：删除 SSH 密钥",sub:"此目录包含你的 SSH 私钥和公钥，是连接远程服务器的核心凭证",cons:["所有通过 SSH 连接的远程服务器将无法访问","Git 通过 SSH 协议的 push/pull 将全部失败","部署脚本、CI/CD 流水线可能中断","如果没有备份，私钥无法恢复"]},
+  ".gnupg":{title:"⛔ 高危操作：删除 GPG 密钥环",sub:"此目录包含你的 GPG 加密/签名密钥",cons:["无法解密之前用 GPG 加密的文件和邮件","无法对 Git commit 进行 GPG 签名验证","私钥没有备份则永久丢失"]},
+  ".kube":{title:"⛔ 高危操作：删除 Kubernetes 配置",sub:"此目录包含 K8s 集群连接凭证",cons:["kubectl 将无法连接任何 Kubernetes 集群","需要重新配置 kubeconfig 才能恢复"]},
+  ".aws":{title:"⛔ 高危操作：删除 AWS 凭证",sub:"此目录包含 AWS CLI 的访问密钥",cons:["AWS CLI 将无法执行任何操作","依赖 AWS 凭证的脚本和工具将全部失败"]},
+  ".zshrc":{title:"⚠️ 谨慎操作：删除 Shell 配置",sub:"Zsh 的核心配置文件，定义了你的终端环境",cons:["终端回到默认状态，别名、PATH、插件失效","starship / oh-my-zsh / fzf 配置丢失","建议先备份再删除"]},
+  ".bash_profile":{title:"⚠️ 谨慎操作：删除 Bash 配置",sub:"Bash 的登录配置文件",cons:["Bash 环境变量和自定义配置全部丢失","某些工具初始化脚本可能写在此文件中"]},
+  ".gitconfig":{title:"⚠️ 谨慎操作：删除 Git 全局配置",sub:"包含 Git 用户名、邮箱和全局别名",cons:["Git commit 缺少作者信息","自定义别名和快捷命令失效","credential helper 配置丢失"]}
+};
+var defaultCW={title:"⚠️ 谨慎操作：删除关键文件",sub:"被标记为关键的系统/配置文件",cons:["删除后可能导致相关工具或服务异常","建议确认不再需要后再删除"]};
+var catIcons={shell:{c:"ic-shell"},dev:{c:"ic-dev"},ide:{c:"ic-ide"},cache:{c:"ic-cache"},container:{c:"ic-container"},security:{c:"ic-security"},cloud:{c:"ic-cloud"},xdg:{c:"ic-xdg"},other:{c:"ic-other"}};
+var configCats=["shell","dev","ide"],cacheCats=["cache","container","xdg"];
+
+function daysAgo(n){var d=new Date();d.setDate(d.getDate()-n);return d;}
+function fmtSize(b){if(b>=1073741824)return(b/1073741824).toFixed(2)+" GB";if(b>=1048576)return(b/1048576).toFixed(1)+" MB";if(b>=1024)return(b/1024).toFixed(1)+" KB";return b+" B";}
+function fmtDate(d){if(!d)return"--";var diff=Math.floor((new Date()-d)/864e5);if(diff===0)return"今天";if(diff===1)return"昨天";if(diff<7)return diff+"天前";if(diff<30)return Math.floor(diff/7)+"周前";if(diff<365)return Math.floor(diff/30)+"个月前";return Math.floor(diff/365)+"年前";}
+function dpClass(d){if(!d)return"normal";var diff=Math.floor((new Date()-d)/864e5);if(diff<=2)return"recent";if(diff>180)return"stale";return"normal";}
+function isAbandoned(d){return d&&(new Date()-d)>365*864e5;}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+function getFiltered(){
+  var items=hiddenFiles.slice();
+  if(currentFilter==="config")items=items.filter(function(f){return configCats.indexOf(f.category)>=0;});
+  else if(currentFilter==="cache")items=items.filter(function(f){return cacheCats.indexOf(f.category)>=0;});
+  else if(currentFilter==="security")items=items.filter(function(f){return f.critical;});
+  if(searchQuery){var q=searchQuery.toLowerCase();items=items.filter(function(f){return f.name.toLowerCase().indexOf(q)>=0||f.autoNote.toLowerCase().indexOf(q)>=0||(userNotes[f.name]&&userNotes[f.name].toLowerCase().indexOf(q)>=0);});}
+  items.sort(function(a,b){
+    if(currentSort==="size")return b.size-a.size;if(currentSort==="name")return a.name.localeCompare(b.name);
+    if(currentSort==="date")return(b.modified||0)-(a.modified||0);
+    if(currentSort==="category"){var o=["security","shell","dev","ide","cache","container","cloud","xdg","other"];var ai=o.indexOf(a.category),bi=o.indexOf(b.category);return ai!==bi?ai-bi:b.size-a.size;}return 0;});
+  return items;
+}
+
+function render(){
+  // Hero
+  var tb=hiddenFiles.reduce(function(s,f){return s+f.size;},0),gb=tb/1073741824;
+  document.getElementById("heroNum").textContent=gb.toFixed(1);
+  document.getElementById("heroBadge").textContent=hiddenFiles.length+" 个隐藏项";
+  var pct=(gb/HOME_TOTAL_GB*100).toFixed(1);
+  document.getElementById("heroRatio").textContent=gb.toFixed(1)+" / "+HOME_TOTAL_GB+" GB ("+pct+"%)";
+  // Info
+  var items=getFiltered(),itb=items.reduce(function(s,f){return s+f.size;},0),cc=items.filter(function(f){return f.critical;}).length;
+  var info='共 <b>'+items.length+'</b> 个隐藏项 · 占用 <b>'+fmtSize(itb)+'</b>';
+  if(cc>0)info+='&emsp;<span style="color:var(--warn)">⚠️ '+cc+' 个关键文件</span>';
+  document.getElementById("infoLeft").innerHTML=info;
+  // Footer with delta
+  var now=new Date(),ts=now.getHours().toString().padStart(2,"0")+":"+now.getMinutes().toString().padStart(2,"0");
+  var footerHtml="共 <b>"+items.length+"</b> 个隐藏项 · 占用 <b>"+fmtSize(itb)+"</b>";
+  if(LAST_SCAN_TOTAL>0){
+    var delta=tb-LAST_SCAN_TOTAL,deltaGB=Math.abs(delta)/1073741824;
+    if(Math.abs(delta)>1048576){
+      var cls=delta<0?"decrease":"increase",sign=delta<0?"-":"+";
+      footerHtml+='<span class="footer-delta '+cls+'">较上次 '+sign+deltaGB.toFixed(1)+' GB</span>';
+    } else {
+      footerHtml+='<span class="footer-delta same">与上次持平</span>';
+    }
+  }
+  document.getElementById("footerInfo").innerHTML=footerHtml;
+  document.getElementById("footerTime").textContent="上次扫描: 今天 "+ts;
+  // Guide banner
+  renderGuide();
+  // List
+  renderList(items);
+  // Pills & sort
+  document.querySelectorAll(".filter-pill").forEach(function(p){p.classList.toggle("on",p.dataset.filter===currentFilter);});
+  document.querySelectorAll(".sort button").forEach(function(b){b.classList.toggle("on",b.dataset.sort===currentSort);});
+}
+
+function renderGuide(){
+  var slot=document.getElementById("guideBannerSlot");
+  if(guideDismissed){slot.innerHTML="";return;}
+  slot.innerHTML='<div class="guide-banner" id="guideBanner"><span class="guide-icon">💡</span><span class="guide-text">这里列出了 Home 目录下所有隐藏文件。点击 ✏️ 添加备注，🗑 可安全删除缓存文件，右键查看更多操作。</span><button class="guide-dismiss" onclick="dismissGuide()">知道了</button></div>';
+  // Move it before the list
+  var listEl=document.getElementById("list");
+  if(slot.parentNode&&listEl.parentNode){listEl.parentNode.insertBefore(slot,listEl);}
+}
+function dismissGuide(){guideDismissed=true;var b=document.getElementById("guideBanner");if(b)b.style.opacity="0";setTimeout(function(){render();},200);}
+
+function renderList(items){
+  var list=document.getElementById("list");
+  if(!items.length){list.innerHTML='<div class="empty"><div class="empty-icon">🔍</div><div>没有找到匹配的隐藏文件</div><div class="empty-hint">试试其他关键词？</div></div>';return;}
+  var html=items.map(function(f){
+    var ic=catIcons[f.category]||catIcons.other,note=userNotes[f.name];
+    var noteHtml=note?'<span class="user-note">📝 '+esc(note)+'</span>':(f.critical?'<span class="critical-warn">⚠️ '+esc(f.autoNote)+'</span>':esc(f.autoNote));
+    var aband=isAbandoned(f.modified)?'<span class="abandoned">· 可能已废弃</span>':'';
+    var rowCls="row"+(f.critical?" critical":"")+(f.protected?" protected":"");
+    var delDisabled=f.protected?' disabled':'';
+    var delTip=f.protected?'<span class="tip">系统文件，不可删除</span>':'';
+    var expandable=f.isDir&&f.children&&!expanded.has(f.name)?' style="cursor:pointer" onclick="toggleExpand(\''+esc(f.name)+'\')"':'';
+    var expandArrow=f.isDir&&f.children?(expanded.has(f.name)?' ▾':' ▸'):'';
+
+    var sizeHtml=sizeLoadingSet.has(f.name)?'<span class="size-loading">计算中...</span>':'<div class="size-val size-fadein">'+fmtSize(f.size)+'</div><div class="size-label">占用体积</div>';
+
+    var row='<div class="'+rowCls+'" id="row-'+esc(f.name)+'" oncontextmenu="showCtx(event,\''+esc(f.name)+'\')" onmouseenter="startHover(event,\''+esc(f.name)+'\')" onmouseleave="endHover()">' +
+      '<div class="icon-cell '+ic.c+'">'+(f.isDir?"📁":"📄")+'</div>' +
+      '<div><div class="name-cell"'+expandable+'>'+esc(f.name)+expandArrow+'</div><div class="name-sub">'+(f.isDir?"文件夹":"文件")+aband+'</div></div>' +
+      '<div class="note-cell">'+noteHtml+'</div>' +
+      '<div class="size-cell">'+sizeHtml+'</div>' +
+      '<div class="date-cell"><span class="date-pill '+dpClass(f.modified)+'">'+fmtDate(f.modified)+'</span></div>' +
+      '<div class="action-cell">' +
+        '<button class="act-btn" title="在 Finder 中显示" onclick="revealInFinder(\''+esc(f.name)+'\')">📂</button>' +
+        '<button class="act-btn" title="在终端中打开" onclick="openTerminal(\''+esc(f.name)+'\')">⌨️</button>' +
+        '<button class="act-btn" title="编辑备注" onclick="openNoteEditor(\''+esc(f.name)+'\')">✏️</button>' +
+        '<button class="act-btn del-btn" title="移到废纸篓"'+delDisabled+' onclick="'+(f.protected?'':'openDeleteModal(\''+esc(f.name)+'\')')+'">🗑'+delTip+'</button>' +
+      '</div></div>';
+
+    // Expanded children
+    if(expanded.has(f.name)&&f.children){
+      var childSize=f.children.reduce(function(s,c){return s+c.size;},0);
+      row+='<div class="fold-bar"><span>已展开 '+f.children.length+' 个子目录 · 共 '+fmtSize(childSize)+'</span><button onclick="toggleExpand(\''+esc(f.name)+'\')">收起</button></div>';
+      row+='<div class="children">'+f.children.map(function(c){
+        return '<div class="child-row"><span class="cn">📁 '+esc(c.name)+'</span><span class="cs">'+fmtSize(c.size)+'</span><span class="cd">'+fmtDate(c.modified)+'</span></div>';
+      }).join("")+'</div>';
+    }
+    return row;
+  }).join("");
+  list.innerHTML=html;
+}
+
+function toggleExpand(name){if(expanded.has(name))expanded.delete(name);else expanded.add(name);render();}
+function setFilter(f){currentFilter=currentFilter===f&&f!=="all"?"all":f;render();}
+function setSort(s){currentSort=s;render();}
+var searchTimer;function onSearch(q){clearTimeout(searchTimer);searchTimer=setTimeout(function(){searchQuery=q.trim();render();},200);}
+function revealInFinder(n){showToast("已在 Finder 中显示 "+n,"success");}
+function openTerminal(n){showToast("已在终端中打开 ~/"+n,"success");}
+function switchTab(t){document.querySelectorAll(".tabs button").forEach(function(b,i){b.classList.toggle("on",["uninstall","startup","hidden"][i]===t);});if(t!=="hidden")showToast("切换到「"+({uninstall:"卸载",startup:"启动项"}[t])+"」（原型仅展示隐藏文件）","warning");}
+
+// ===== DELETE =====
+function openDeleteModal(name){
+  var f=hiddenFiles.find(function(x){return x.name===name;});if(!f||f.protected)return;
+  deletingItem=name;var isCrit=f.critical,w=isCrit?(criticalWarnings[name]||defaultCW):null;
+  var m=document.getElementById("delModalInner"),icon=document.getElementById("delIcon"),btn=document.getElementById("delBtn");
+  if(isCrit){m.className="modal danger-modal";icon.className="modal-icon danger";icon.textContent="⛔";document.getElementById("delTitle").textContent=w.title;document.getElementById("delSub").textContent=w.sub;btn.className="btn-modal-delete critical-del";btn.textContent="我了解风险，移到废纸篓";document.getElementById("delHint").textContent="强烈建议先备份";}
+  else{m.className="modal";icon.className="modal-icon safe";icon.textContent="🗑";document.getElementById("delTitle").textContent="确认移到废纸篓？";document.getElementById("delSub").textContent=f.autoNote;btn.className="btn-modal-delete";btn.textContent="移到废纸篓";document.getElementById("delHint").textContent="文件将移到废纸篓，可从废纸篓恢复";}
+  var ci=catIcons[f.category]||catIcons.other;
+  document.getElementById("delFI").className="modal-file-icon "+ci.c;document.getElementById("delFI").textContent=f.isDir?"📁":"📄";
+  document.getElementById("delFN").textContent=f.name;document.getElementById("delFP").textContent="~/"+f.name;document.getElementById("delFS").textContent=fmtSize(f.size);
+  var wa=document.getElementById("delWarn");
+  if(isCrit&&w.cons){wa.innerHTML='<div class="warning-box critical-warn"><span class="warn-icon">🚨</span><div><b>删除后果：</b><ul class="consequence-list">'+w.cons.map(function(c){return"<li>"+esc(c)+"</li>";}).join("")+'</ul></div></div>';}
+  else if(!isCrit){var msg=f.name===".DS_Store"?"Finder 自动生成的文件，删除后系统自动重建，完全安全。":f.safeClean?"这是缓存数据，删除后相关工具会在下次使用时自动重建，不影响功能。":"此文件删除后如有需要可重新生成或配置，风险较低。";wa.innerHTML='<div class="warning-box safe-note"><span class="warn-icon">✅</span><div>'+esc(msg)+'</div></div>';}
+  else wa.innerHTML="";
+  document.getElementById("deleteModal").classList.add("show");
+}
+function confirmDelete(){
+  if(!deletingItem)return;var name=deletingItem,f=hiddenFiles.find(function(x){return x.name===name;}),isCrit=f&&f.critical;
+  var fileCopy=JSON.parse(JSON.stringify(f));fileCopy.modified=new Date(f.modified);
+  closeModal("deleteModal");var row=document.getElementById("row-"+name);if(row)row.classList.add("deleting");
+  setTimeout(function(){
+    hiddenFiles=hiddenFiles.filter(function(x){return x.name!==name;});delete userNotes[name];expanded.delete(name);
+    render();showToastWithUndo("已将 "+name+" 移到废纸篓",isCrit?"warning":"success",[{name:name,file:fileCopy}]);
+  },300);
+}
+
+// ===== CLEAN =====
+function openCleanModal(){
+  var safe=hiddenFiles.filter(function(f){return f.safeClean&&!f.critical&&!f.protected;});
+  if(!safe.length){showToast("没有找到可安全清理的缓存文件","warning");return;}
+  var total=safe.reduce(function(s,f){return s+f.size;},0);
+  document.getElementById("cleanList").innerHTML=safe.map(function(f){return '<div class="clean-item"><span class="ci-name">'+(f.isDir?"📁 ":"📄 ")+esc(f.name)+'</span><span class="ci-size">'+fmtSize(f.size)+'</span></div>';}).join("");
+  document.getElementById("cleanTotal").textContent="预计释放 "+fmtSize(total)+" · 共 "+safe.length+" 个文件";
+  document.getElementById("cleanModal").classList.add("show");
+}
+function confirmClean(){
+  var safe=hiddenFiles.filter(function(f){return f.safeClean&&!f.critical&&!f.protected;});
+  var copies=safe.map(function(f){var c=JSON.parse(JSON.stringify(f));c.modified=new Date(f.modified);return{name:f.name,file:c};});
+  var names=copies.map(function(c){return c.name;});var total=safe.reduce(function(s,f){return s+f.size;},0);
+  closeModal("cleanModal");
+  names.forEach(function(n){var row=document.getElementById("row-"+n);if(row)row.classList.add("deleting");});
+  setTimeout(function(){
+    hiddenFiles=hiddenFiles.filter(function(f){return names.indexOf(f.name)<0;});
+    names.forEach(function(n){delete userNotes[n];expanded.delete(n);});
+    render();showToastWithUndo("已清理 "+names.length+" 个缓存文件，释放 "+fmtSize(total),"success",copies);
+  },300);
+}
+
+// ===== CONTEXT MENU =====
+function showCtx(e,name){
+  e.preventDefault();var f=hiddenFiles.find(function(x){return x.name===name;});if(!f)return;
+  var menu=document.getElementById("ctxMenu");
+  var delItem=f.protected?'<div class="ctx-item ctx-disabled"><span class="ctx-icon">🗑</span>移到废纸篓（系统保护）</div>':'<div class="ctx-item ctx-danger" onclick="hideCtx();openDeleteModal(\''+esc(name)+'\')"><span class="ctx-icon">🗑</span>移到废纸篓</div>';
+  var editorItem=f.isDir?'':'<div class="ctx-item" onclick="hideCtx();openWithEditor(\''+esc(name)+'\')"><span class="ctx-icon">📝</span>用默认编辑器打开</div>';
+  menu.innerHTML=
+    '<div class="ctx-item" onclick="hideCtx();copyText(\'~/'+esc(name)+'\')"><span class="ctx-icon">📋</span>复制路径</div>'+
+    '<div class="ctx-item" onclick="hideCtx();copyText(\'/Users/me/'+esc(name)+'\')"><span class="ctx-icon">📋</span>复制完整路径</div>'+
+    '<div class="ctx-sep"></div>'+
+    '<div class="ctx-item" onclick="hideCtx();revealInFinder(\''+esc(name)+'\')"><span class="ctx-icon">📂</span>在 Finder 中显示</div>'+
+    '<div class="ctx-item" onclick="hideCtx();openTerminal(\''+esc(name)+'\')"><span class="ctx-icon">⌨️</span>在终端中打开</div>'+
+    editorItem+
+    '<div class="ctx-sep"></div>'+
+    '<div class="ctx-item" onclick="hideCtx();openNoteEditor(\''+esc(name)+'\')"><span class="ctx-icon">✏️</span>编辑备注</div>'+
+    '<div class="ctx-sep"></div>'+delItem;
+  menu.style.left=Math.min(e.clientX,window.innerWidth-220)+"px";menu.style.top=Math.min(e.clientY,window.innerHeight-280)+"px";
+  menu.classList.add("show");
+}
+function hideCtx(){document.getElementById("ctxMenu").classList.remove("show");}
+function copyText(t){showToast("已复制: "+t,"success");}
+document.addEventListener("click",function(e){if(!e.target.closest(".ctx-menu"))hideCtx();});
+
+// ===== NOTE EDITOR =====
+function openNoteEditor(name){editingItem=name;document.getElementById("noteTitle").textContent="编辑备注 · "+name;document.getElementById("notePath").textContent="~/"+name;document.getElementById("noteInput").value=userNotes[name]||"";document.getElementById("notePopover").classList.add("show");setTimeout(function(){document.getElementById("noteInput").focus();},50);}
+function closeNoteEditor(){editingItem=null;document.getElementById("notePopover").classList.remove("show");}
+function saveNote(){if(!editingItem)return;var v=document.getElementById("noteInput").value.trim();if(v)userNotes[editingItem]=v;else delete userNotes[editingItem];closeNoteEditor();render();showToast("备注已保存","success");}
+document.getElementById("noteInput").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();saveNote();}if(e.key==="Escape")closeNoteEditor();});
+document.getElementById("notePopover").addEventListener("click",function(e){if(e.target===this)closeNoteEditor();});
+
+// ===== MODAL UTILS =====
+function closeModal(id){document.getElementById(id).classList.remove("show");if(id==="deleteModal")deletingItem=null;}
+document.querySelectorAll(".modal-back").forEach(function(m){m.addEventListener("click",function(e){if(e.target===this)closeModal(this.id);});});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){document.querySelectorAll(".modal-back.show").forEach(function(m){closeModal(m.id);});if(document.getElementById("notePopover").classList.contains("show"))closeNoteEditor();hideCtx();}});
+
+// ===== TOAST =====
+function showToast(msg,type){var t=document.getElementById("toast");t.textContent=msg;t.className="toast show "+(type||"success");setTimeout(function(){t.className="toast";},2500);}
+
+// ===== REFRESH =====
+function refreshScan(){var btn=document.querySelector(".refresh-btn");btn.style.transform="rotate(360deg)";document.getElementById("list").innerHTML='<div class="skeleton"><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="loading-text">正在重新扫描 Home 目录...</div></div>';document.getElementById("footerInfo").textContent="扫描中...";document.getElementById("footerTime").textContent="";document.getElementById("heroBadge").textContent="扫描中...";setTimeout(function(){btn.style.transform="";render();showToast("扫描完成","success");},1200);}
+
+// ===== UNDO =====
+function showToastWithUndo(msg,type,items){
+  var t=document.getElementById("toast");
+  t.innerHTML=esc(msg)+' <button class="undo-btn" id="undoBtn">撤销</button>';
+  t.className="toast show "+(type||"success");
+  var undoId=setTimeout(function(){t.className="toast";},5000);
+  document.getElementById("undoBtn").onclick=function(){
+    clearTimeout(undoId);
+    items.forEach(function(it){
+      it.file.modified=new Date(it.file.modified);
+      hiddenFiles.push(it.file);
+      sizeLoadingSet.delete(it.name);
+    });
+    render();showToast("已撤销，文件已恢复","success");
+  };
+}
+
+// ===== HOVER PREVIEW =====
+function startHover(e,name){
+  clearTimeout(hoverTimer);
+  hoverTimer=setTimeout(function(){
+    var f=hiddenFiles.find(function(x){return x.name===name;});if(!f)return;
+    var note=userNotes[f.name]||f.autoNote;
+    document.getElementById("hpPath").textContent="~/"+f.name;
+    document.getElementById("hpNote").textContent=note;
+    document.getElementById("hpSize").textContent=(f.isDir?"文件夹 · ":"文件 · ")+fmtSize(f.size)+" ("+f.size.toLocaleString()+" bytes)";
+    var hp=document.getElementById("hoverPreview");
+    var x=Math.min(e.clientX+12,window.innerWidth-380),y=Math.min(e.clientY+16,window.innerHeight-100);
+    hp.style.left=x+"px";hp.style.top=y+"px";hp.classList.add("show");
+  },800);
+}
+function endHover(){clearTimeout(hoverTimer);document.getElementById("hoverPreview").classList.remove("show");}
+
+// ===== OPEN WITH EDITOR =====
+function openWithEditor(name){showToast("已用默认编辑器打开 ~/"+name,"success");}
+
+// ===== SIZE LOADING SIMULATION =====
+function simulateSizeLoading(){
+  hiddenFiles.forEach(function(f){if(f.isDir&&f.size>104857600)sizeLoadingSet.add(f.name);});
+  var dirs=hiddenFiles.filter(function(f){return sizeLoadingSet.has(f.name);}).sort(function(a,b){return a.size-b.size;});
+  dirs.forEach(function(f,i){setTimeout(function(){sizeLoadingSet.delete(f.name);render();},400+i*300);});
+}
+
+setTimeout(function(){simulateSizeLoading();render();},800);
+</script>
+</body>
+</html>

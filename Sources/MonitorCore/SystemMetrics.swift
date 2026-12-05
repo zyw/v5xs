@@ -160,6 +160,12 @@ public final class SystemSampler {
         }
     }
 
+    private static let cachedPageSize: UInt64? = {
+        var pageSize: vm_size_t = 0
+        guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS, pageSize > 0 else { return nil }
+        return UInt64(pageSize)
+    }()
+
     /// 对齐「活动监视器」口径：`App 内存 (internal - purgeable) + 联动内存 (wire) + 已压缩 (compressor)`。
     public static func memorySnapshot() -> MemorySnapshot? {
         var stats = vm_statistics64_data_t()
@@ -169,10 +175,7 @@ public final class SystemSampler {
                 host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count)
             }
         }
-        guard status == KERN_SUCCESS else { return nil }
-        var pageSize: vm_size_t = 0
-        guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return nil }
-        let ps = UInt64(pageSize)
+        guard status == KERN_SUCCESS, let ps = cachedPageSize else { return nil }
         let appPages = UInt64(max(0, Int64(stats.internal_page_count) - Int64(stats.purgeable_count)))
         let wiredPages = UInt64(stats.wire_count)
         let compressedPages = UInt64(stats.compressor_page_count)
@@ -233,7 +236,7 @@ public final class SystemSampler {
         peripheralSnapshot().batteries
     }
 
-    public static func peripheralSnapshot() -> (batteries: [PeripheralBattery], kinds: [String: PeripheralBattery.Kind]) {
+    public static func peripheralSnapshot(includeBluetoothProfiler: Bool = true) -> (batteries: [PeripheralBattery], kinds: [String: PeripheralBattery.Kind]) {
         var found: [String: PeripheralBattery] = [:]
         var kinds: [String: PeripheralBattery.Kind] = [:]
         for serviceClass in ["IOHIDDevice", "AppleDeviceManagementHIDEventService"] {
@@ -251,19 +254,21 @@ public final class SystemSampler {
                 found[battery.name] = battery
             }
         }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
-        process.arguments = ["SPBluetoothDataType", "-json"]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        if (try? process.run()) != nil {
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            if process.terminationStatus == 0 {
-                kinds = PeripheralBattery.deviceKinds(fromBluetoothReport: data)
-                for battery in PeripheralBattery.fromBluetoothReport(data) {
-                    found[battery.name] = battery
+        if includeBluetoothProfiler {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+            process.arguments = ["SPBluetoothDataType", "-json"]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = FileHandle.nullDevice
+            if (try? process.run()) != nil {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                if process.terminationStatus == 0 {
+                    kinds = PeripheralBattery.deviceKinds(fromBluetoothReport: data)
+                    for battery in PeripheralBattery.fromBluetoothReport(data) {
+                        found[battery.name] = battery
+                    }
                 }
             }
         }
@@ -310,7 +315,9 @@ public final class SystemSampler {
     public static func processes(sortByCPU: Bool = false, limit: Int = 10) -> [ProcessReading] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-A", "-o", "pid=,pcpu=,rss=,lstart=,comm="]
+        // 两阶段解析：先只取 pid/pcpu/rss 排序，再仅对排名前 N 的进程调用 proc_pidpath + sysctl，
+        // 将每次刷新的系统调用从约 1000 次降到约 20 次。
+        process.arguments = ["-A", "-o", "pid=,pcpu=,rss="]
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -319,10 +326,44 @@ public final class SystemSampler {
         process.waitUntilExit()
         guard process.terminationStatus == 0,
               let text = String(data: data, encoding: .utf8) else { return [] }
-        return text.split(separator: "\n").compactMap { ProcessReading.parse(String($0)) }
-        .sorted { sortByCPU ? ($0.cpuPercent > $1.cpuPercent) : ($0.memoryBytes > $1.memoryBytes) }
-        .prefix(max(1, limit))
-        .map { $0 }
+        let selfPID = getpid()
+        let targetCount = max(1, limit)
+        var candidates: [(pid: Int32, cpu: Double, rss: UInt64)] = []
+        candidates.reserveCapacity(256)
+        for line in text.split(separator: "\n") {
+            let parts = line.split(maxSplits: 3, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
+            guard parts.count >= 3,
+                  let pid = Int32(parts[0]),
+                  let cpu = Double(parts[1]),
+                  let rss = UInt64(parts[2]),
+                  pid != selfPID else { continue }
+            candidates.append((pid, cpu, rss))
+        }
+        candidates.sort { sortByCPU ? ($0.cpu > $1.cpu) : ($0.rss > $1.rss) }
+        var results: [ProcessReading] = []
+        results.reserveCapacity(targetCount)
+        for candidate in candidates {
+            guard let path = ProcessInspector.executablePath(of: candidate.pid),
+                  let details = ProcessInspector.processDetails(of: candidate.pid) else { continue }
+            let name: String
+            if let appRange = path.range(of: ".app/", options: .backwards) {
+                let bundlePath = String(path[..<appRange.lowerBound])
+                name = URL(fileURLWithPath: bundlePath).lastPathComponent
+            } else {
+                name = URL(fileURLWithPath: path).lastPathComponent
+            }
+            results.append(ProcessReading(
+                pid: candidate.pid,
+                name: name,
+                executablePath: path,
+                startTime: details.start,
+                ownerUID: details.ownerUID,
+                memoryBytes: candidate.rss * 1024,
+                cpuPercent: candidate.cpu
+            ))
+            if results.count >= targetCount { break }
+        }
+        return results
     }
 
     private static func cpuTicks() -> [UInt64]? {

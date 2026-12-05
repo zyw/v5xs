@@ -459,10 +459,19 @@ enum UninstallerTab: String, CaseIterable {
         case .hiddenFiles: return Strings.current(.hiddenFilesTab)
         }
     }
+
+    var headerTitle: String {
+        switch self {
+        case .uninstall, .startup: return title
+        case .hiddenFiles: return Strings.current(.hiddenFilesHeaderTitle)
+        }
+    }
 }
 
 extension Notification.Name {
     static let switchUninstallerTab = Notification.Name("switchUninstallerTab")
+    static let focusHiddenFilesSearch = Notification.Name("focusHiddenFilesSearch")
+    static let refreshHiddenFiles = Notification.Name("refreshHiddenFiles")
 }
 
 struct UninstallerPanel: View {
@@ -555,6 +564,7 @@ struct UninstallerPanel: View {
                     .allowsHitTesting(activeTab == .hiddenFiles)
             }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 760, minHeight: 560)
         .background(p.background)
         .foregroundStyle(p.ink)
@@ -578,25 +588,25 @@ struct UninstallerPanel: View {
         case .startup:
             onTitleChange?("v5xs · \(loc.t(.startupItemsTab))")
         case .hiddenFiles:
-            onTitleChange?("v5xs · \(loc.t(.hiddenFilesTab))")
+            onTitleChange?("v5xs · \(loc.t(.hiddenFilesHeaderTitle))")
         }
     }
 
     private var keyboardShortcuts: some View {
         Group {
             Button("") {
-                if activeTab == .uninstall {
-                    searchFocused = true
-                } else {
-                    startupSearchFocused = true
+                switch activeTab {
+                case .uninstall: searchFocused = true
+                case .startup: startupSearchFocused = true
+                case .hiddenFiles: NotificationCenter.default.post(name: .focusHiddenFilesSearch, object: nil)
                 }
             }
             .keyboardShortcut("f", modifiers: .command)
             Button("") {
-                if activeTab == .uninstall {
-                    model.refresh()
-                } else {
-                    startupModel.refresh()
+                switch activeTab {
+                case .uninstall: model.refresh()
+                case .startup: startupModel.refresh()
+                case .hiddenFiles: NotificationCenter.default.post(name: .refreshHiddenFiles, object: nil)
                 }
             }
             .keyboardShortcut("r", modifiers: .command)
@@ -612,35 +622,38 @@ struct UninstallerPanel: View {
 
     /// 统一标题栏：logo + 当前页标题 + 分段 tab（卸载 / 启动项），始终可见。
     private var tabBar: some View {
-        HStack(alignment: .center, spacing: 12) {
-            if let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
-               let image = NSImage(named: name) {
-                Image(nsImage: image).resizable().frame(width: 26, height: 26)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+        ZStack {
+            HStack(alignment: .center, spacing: 8) {
+                if let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+                   let image = NSImage(named: name) {
+                    Image(nsImage: image).resizable().frame(width: 20, height: 20)
+                        .clipShape(RoundedRectangle(cornerRadius: 5.5, style: .continuous))
+                }
+                Text("v5xs").font(.system(size: 13, weight: .bold)).foregroundStyle(p.ink)
+                Text(activeTab.headerTitle)
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.accent)
+                Spacer()
             }
-            Text("v5xs").font(.system(size: 14, weight: .bold)).foregroundStyle(p.ink)
-            Text(activeTab.title)
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(p.accent)
-            Spacer()
+            .padding(.leading, 84)
             HStack(spacing: 2) {
                 ForEach(UninstallerTab.allCases, id: \.self) { tab in
                     // 不用 Button(.plain)：在 macOS 上它的命中区只会缩到文字；
                     // 改用 Text + contentShape + onTapGesture，让整块圆角 pill 都可点。
                     Text(tab.title)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(activeTab == tab ? p.pillActiveFg : p.muted)
-                        .padding(.horizontal, 18).padding(.vertical, 7)
-                        .background(activeTab == tab ? p.pillActiveBg : .clear, in: RoundedRectangle(cornerRadius: 9))
-                        .contentShape(RoundedRectangle(cornerRadius: 9))
+                        .padding(.horizontal, 16).padding(.vertical, 5)
+                        .background(activeTab == tab ? p.pillActiveBg : .clear, in: RoundedRectangle(cornerRadius: 7.5, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 7.5, style: .continuous))
                         .onTapGesture { activeTab = tab }
                         .animation(.easeOut(duration: 0.12), value: activeTab)
                 }
             }
-            .padding(3).background(p.pillBg, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.line, lineWidth: 1))
-            Spacer()
+            .padding(2.5).background(p.pillBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(p.line, lineWidth: 1))
         }
-        .padding(.horizontal, 20).padding(.vertical, 12)
+        .padding(.trailing, 20)
+        .frame(height: 40)
         .frame(maxWidth: .infinity)
         .background(LinearGradient(colors: [p.headerTop, p.headerBottom], startPoint: .top, endPoint: .bottom))
     }

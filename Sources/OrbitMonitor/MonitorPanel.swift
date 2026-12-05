@@ -3,6 +3,29 @@ import Charts
 import MonitorCore
 import SwiftUI
 
+@MainActor
+private enum MonitorByteFormatter {
+    private static let memory: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .memory
+        return f
+    }()
+    private static let file: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        return f
+    }()
+    private static let binary: ByteCountFormatter = {
+        let f = ByteCountFormatter()
+        f.countStyle = .binary
+        return f
+    }()
+
+    static func memoryString(_ bytes: Int64) -> String { memory.string(fromByteCount: bytes) }
+    static func fileString(_ bytes: Int64) -> String { file.string(fromByteCount: bytes) }
+    static func binaryString(_ bytes: Int64) -> String { binary.string(fromByteCount: bytes) }
+}
+
 struct MonitorPanel: View {
     @ObservedObject var store: MonitorStore
     @ObservedObject var updates: UpdateChecker
@@ -218,20 +241,14 @@ struct MonitorPanel: View {
 
     private var memoryCard: some View {
         let percent = Int((memoryFraction * 100).rounded())
-        let compressedText = ByteCountFormatter.string(
-            fromByteCount: Int64(store.memoryCompressed ?? 0),
-            countStyle: .memory
-        )
-        let totalText = ByteCountFormatter.string(
-            fromByteCount: Int64(store.machine.memoryBytes),
-            countStyle: .memory
-        )
+        let compressedText = MonitorByteFormatter.memoryString(Int64(store.memoryCompressed ?? 0))
+        let totalText = MonitorByteFormatter.memoryString(Int64(store.machine.memoryBytes))
         return MetricCard(
             title: loc.t(.memory),
             accessory: store.memoryUsed == nil ? "" : memoryPressureText,
             accessoryColor: usageColor(fraction: memoryFraction, normal: p.accent)
         ) {
-            Text(store.memoryUsed.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .memory) } ?? "—")
+            Text(store.memoryUsed.map { MonitorByteFormatter.memoryString(Int64($0)) } ?? "—")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
             ProgressView(value: memoryFraction)
                 .tint(usageColor(fraction: memoryFraction, normal: p.accent))
@@ -255,9 +272,9 @@ struct MonitorPanel: View {
 
     private var diskCard: some View {
         MetricCard(title: loc.t(.freeSpace), accessory: store.diskTotal.map {
-            loc.t(.totalLabel, ByteCountFormatter.string(fromByteCount: $0, countStyle: .file))
+            loc.t(.totalLabel, MonitorByteFormatter.fileString($0))
         } ?? loc.t(.totalLabel, loc.t(.notAvailable)), symbol: "internaldrive") {
-            Text(store.diskAvailable.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "—")
+            Text(store.diskAvailable.map { MonitorByteFormatter.fileString($0) } ?? "—")
                 .font(.system(size: 19, weight: .bold, design: .rounded))
             ProgressView(value: diskUsedFraction)
                 .tint(usageColor(fraction: diskUsedFraction, normal: p.blue))
@@ -592,7 +609,7 @@ struct MonitorPanel: View {
 
     private func rate(_ bytes: Double?) -> String {
         guard let bytes else { return "—" }
-        return "\(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .binary))/s"
+        return "\(MonitorByteFormatter.binaryString(Int64(bytes)))/s"
     }
 
     private func temperature(_ celsius: Double?) -> String {
@@ -777,7 +794,7 @@ private struct ProcessRow: View {
                 .truncationMode(.middle)
                 .foregroundStyle(hovering ? p.accent : p.dim)
             Spacer(minLength: 4)
-            Text(ByteCountFormatter.string(fromByteCount: Int64(process.memoryBytes), countStyle: .memory))
+            Text(MonitorByteFormatter.memoryString(Int64(process.memoryBytes)))
                 .frame(width: 70, alignment: .trailing)
                 .foregroundStyle(p.dim)
             Text(String(format: "%.1f%%", process.cpuPercent))

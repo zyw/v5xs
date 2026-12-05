@@ -404,13 +404,44 @@ struct StartupItemsPanel: View {
 
     private var dashboard: some View {
         HStack(spacing: 10) {
-            statCard(title: loc.t(.startupItems), value: "\(model.items.count)",
-                     unit: loc.t(.startupTotal), color: .neutral, target: .all)
-            statCard(title: loc.t(.enabled), value: "\(enabledCount)",
-                     unit: loc.t(.startupEnabledAtBoot), color: .accent, target: .enabled)
-            statCard(title: loc.t(.startupNeedsPermission), value: "\(systemCount)",
-                     unit: loc.t(.startupSystemAgentDaemon), color: .amber, target: .needsPermission)
-            Spacer()
+            StartupStatCard(
+                symbol: "bolt.circle.fill",
+                title: loc.t(.startupItems),
+                value: "\(model.items.count)",
+                unit: loc.t(.startupTotal),
+                accent: p.ink,
+                iconTint: p.blue,
+                selected: filter == .all
+            ) {
+                withAnimation(.easeOut(duration: 0.14)) { filter = .all }
+            }
+            StartupStatCard(
+                symbol: "checkmark.circle.fill",
+                title: loc.t(.enabled),
+                value: "\(enabledCount)",
+                unit: loc.t(.startupEnabledAtBoot),
+                accent: p.accent,
+                iconTint: p.accent,
+                selected: filter == .enabled
+            ) {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    filter = (filter == .enabled) ? .all : .enabled
+                }
+            }
+            StartupStatCard(
+                symbol: "lock.shield.fill",
+                title: loc.t(.startupNeedsPermission),
+                value: "\(systemCount)",
+                unit: loc.t(.startupSystemAgentDaemon),
+                accent: p.amber,
+                iconTint: p.amber,
+                selected: filter == .needsPermission
+            ) {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    filter = (filter == .needsPermission) ? .all : .needsPermission
+                }
+            }
+            Spacer(minLength: 12)
             ThemedSearchField(
                 placeholder: loc.t(.searchStartupPlaceholder),
                 text: $query,
@@ -434,57 +465,23 @@ struct StartupItemsPanel: View {
         model.items.filter { $0.source == .systemAgent || $0.source == .daemon }.count
     }
 
-    private func statCard(title: String, value: String, unit: String, color: StatColor, target: StartupFilter) -> some View {
-        let fg: Color
-        switch color {
-        case .accent: fg = p.accent
-        case .amber: fg = p.amber
-        case .neutral: fg = p.ink
-        }
-        let isActive = filter == target && (target != .all || filter == .all)
-        let showSelectedBorder = filter == target && target != .all
-        return Button {
-            withAnimation(.easeOut(duration: 0.14)) {
-                if target == .all {
-                    filter = .all
-                } else {
-                    filter = (filter == target) ? .all : target
-                }
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.system(size: 11)).foregroundStyle(p.faint)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(value).font(.system(size: 28, weight: .bold, design: .rounded)).foregroundStyle(fg)
-                    Text(unit).font(.system(size: 11)).foregroundStyle(p.muted)
-                }
-            }
-            .frame(minWidth: 120, alignment: .leading)
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(showSelectedBorder ? p.selectedStart : p.card, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(showSelectedBorder ? p.accent : (isActive ? p.line : p.line.opacity(0.7)),
-                            lineWidth: showSelectedBorder ? 1.5 : 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private enum StatColor { case neutral, accent, amber }
-
     private var list: some View {
         ThinScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 16) {
                 ForEach(displayedGroups, id: \.0) { group in
                     groupSection(source: group.0, title: group.1, items: group.2)
                 }
                 if displayedGroups.isEmpty && !model.loading {
-                    Text(loc.t(.noMatchingStartupItems))
-                        .foregroundStyle(p.muted)
-                        .frame(maxWidth: .infinity)
-                        .padding(40)
+                    VStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 32, weight: .light))
+                            .foregroundStyle(p.faint.opacity(0.6))
+                        Text(loc.t(.noMatchingStartupItems))
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(p.muted)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 52)
                 }
             }
             .padding(18)
@@ -510,34 +507,41 @@ struct StartupItemsPanel: View {
     }
 
     private func groupSection(source: StartupItem.Source, title: String, items: [StartupItem]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let style = sourceStyle(source)
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(title.uppercased()).font(.system(size: 11, weight: .bold)).foregroundStyle(p.muted).tracking(0.5)
+                HStack(spacing: 6) {
+                    Image(systemName: style.symbol)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(style.tint)
+                    Text(title)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(p.ink.opacity(0.82))
+                }
                 if source == .loginItem {
-                    Button {
+                    StartupSystemSettingsButton(title: loc.t(.openSystemLoginItems)) {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
                             NSWorkspace.shared.open(url)
                         }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text(loc.t(.openSystemLoginItems))
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 8.5, weight: .bold))
-                        }
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(p.accent)
                     }
-                    .buttonStyle(.plain)
                 }
                 Spacer()
-                Text(loc.t(.itemsCount, items.count)).font(.system(size: 10)).foregroundStyle(p.faint)
+                Text(loc.t(.itemsCount, items.count))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(p.muted)
+                    .padding(.horizontal, 8).padding(.vertical, 2.5)
+                    .background(p.pillBg, in: Capsule())
+                    .overlay(Capsule().stroke(p.line, lineWidth: 1))
             }
             .padding(.horizontal, 4)
+
             ForEach(items) { item in
                 StartupItemRow(
                     item: item,
                     canToggle: model.canToggle(item),
                     sourceLabel: sourceLabel(item.source),
+                    sourceStyle: style,
                     onToggle: { model.toggle(item) }
                 )
             }
@@ -553,17 +557,129 @@ struct StartupItemsPanel: View {
         }
     }
 
-    private var footer: some View {
-        HStack {
-            Text(loc.t(.startupFooterNote))
-                .font(.system(size: 11.5)).foregroundStyle(p.faint)
-            Spacer()
-            Text(loc.t(.startupToggleWarning)).font(.system(size: 11)).foregroundStyle(p.amber)
+    private func sourceStyle(_ source: StartupItem.Source) -> StartupSourceStyle {
+        switch source {
+        case .loginItem:
+            return StartupSourceStyle(symbol: "person.crop.circle.fill", tint: p.blue, needsPrivilege: false)
+        case .userAgent:
+            return StartupSourceStyle(symbol: "gearshape.2.fill", tint: p.accent, needsPrivilege: false)
+        case .systemAgent:
+            return StartupSourceStyle(symbol: "desktopcomputer", tint: p.amber, needsPrivilege: true)
+        case .daemon:
+            return StartupSourceStyle(symbol: "lock.shield.fill", tint: p.amber, needsPrivilege: true)
         }
-        .padding(.horizontal, 24).padding(.vertical, 12)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            Text(loc.t(.startupFooterNote))
+                .font(.system(size: 11.5))
+                .foregroundStyle(p.faint)
+            Spacer()
+            HStack(spacing: 5) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10.5))
+                Text(loc.t(.startupToggleWarning))
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(p.amber)
+        }
+        .padding(.horizontal, 24).padding(.vertical, 10)
         .frame(maxWidth: .infinity)
         .background(LinearGradient(colors: [p.footerTop, p.footerBottom], startPoint: .top, endPoint: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(p.line).frame(height: 1) }
+    }
+}
+
+private struct StartupSourceStyle {
+    let symbol: String
+    let tint: Color
+    let needsPrivilege: Bool
+}
+
+private struct StartupStatCard: View {
+    let symbol: String
+    let title: String
+    let value: String
+    let unit: String
+    let accent: Color
+    let iconTint: Color
+    let selected: Bool
+    let action: () -> Void
+
+    @State private var hovering = false
+    @Environment(\.appTheme) private var theme
+    private var p: ThemePalette { theme.palette }
+
+    var body: some View {
+        let bg: AnyShapeStyle = selected
+            ? AnyShapeStyle(LinearGradient(colors: [p.selectedStart, p.selectedEnd], startPoint: .topLeading, endPoint: .bottomTrailing))
+            : AnyShapeStyle(hovering ? p.cardElevated : p.card)
+        let border = selected ? p.selectedBorder : (hovering ? p.line.opacity(1.3) : p.line)
+
+        return Button(action: action) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(iconTint)
+                        .frame(width: 20, height: 20)
+                        .background(iconTint.opacity(0.13), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    Text(title)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(selected ? p.ink.opacity(0.85) : p.muted)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(value)
+                        .font(.system(size: 26, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(accent)
+                    Text(unit)
+                        .font(.system(size: 11))
+                        .foregroundStyle(p.faint)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minWidth: 132, alignment: .leading)
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .background(bg, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .stroke(border, lineWidth: selected ? 1.25 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
+        }
+    }
+}
+
+private struct StartupSystemSettingsButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var hovering = false
+    @Environment(\.appTheme) private var theme
+    private var p: ThemePalette { theme.palette }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Text(title)
+                Image(systemName: "arrow.up.forward")
+                    .font(.system(size: 8.5, weight: .bold))
+            }
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(p.accent)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(p.accent.opacity(hovering ? 0.18 : 0.10), in: Capsule())
+            .overlay(Capsule().stroke(p.accent.opacity(0.22), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
+        }
     }
 }
 
@@ -571,68 +687,106 @@ private struct StartupItemRow: View {
     let item: StartupItem
     let canToggle: Bool
     let sourceLabel: String
+    let sourceStyle: StartupSourceStyle
     let onToggle: () -> Void
 
     @Environment(\.appTheme) private var theme
     @Environment(\.localization) private var loc
     @State private var hovering = false
     @State private var showingDetail = false
+    @State private var copiedField: String?
 
     private var p: ThemePalette { theme.palette }
 
     var body: some View {
         HStack(spacing: 12) {
             iconView
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(p.ink)
-                Text(item.detail).font(.system(size: 11)).foregroundStyle(p.faint).lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(p.ink)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(item.detail)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(p.muted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            Spacer()
-            Text(sourceLabel).font(.system(size: 10.5)).foregroundStyle(p.faint)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 4) {
+                if sourceStyle.needsPrivilege {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 8.5, weight: .semibold))
+                }
+                Text(sourceLabel)
+                    .font(.system(size: 10.5, weight: .semibold))
+            }
+            .foregroundStyle(sourceStyle.tint)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(sourceStyle.tint.opacity(0.11), in: Capsule())
+
             Toggle("", isOn: Binding(
                 get: { item.enabled },
                 set: { _ in onToggle() }
             ))
             .labelsHidden()
             .toggleStyle(SwitchToggleStyle(tint: p.accent))
+            .controlSize(.small)
             .disabled(!canToggle)
             .opacity(canToggle ? 1 : 0.4)
             .help(canToggle ? loc.t(.clickToToggle) : loc.t(.startupThirdPartyHint))
 
-            Button {
-                showingDetail.toggle()
-            } label: {
-                Image(systemName: "info.circle")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(showingDetail ? p.accent : p.faint)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(loc.t(.startupDetailTitle))
-            .popover(isPresented: $showingDetail, arrowEdge: .trailing) {
-                detailPopover
-            }
+            HStack(spacing: 4) {
+                StartupRowIconButton(
+                    symbol: "info.circle",
+                    tint: p.accent,
+                    restColor: showingDetail ? p.accent : p.muted,
+                    helpText: loc.t(.startupDetailTitle)
+                ) {
+                    showingDetail.toggle()
+                }
+                .popover(isPresented: $showingDetail, arrowEdge: .trailing) {
+                    detailPopover
+                }
 
-            Button {
-                revealInFinder()
-            } label: {
-                Image(systemName: "folder")
-                    .font(.system(size: 12))
-                    .foregroundStyle(p.faint)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
+                StartupRowIconButton(
+                    symbol: "folder",
+                    tint: p.accent,
+                    restColor: revealURL == nil ? p.faint.opacity(0.4) : p.muted,
+                    disabled: revealURL == nil,
+                    helpText: loc.t(.revealInFinder)
+                ) {
+                    revealInFinder()
+                }
             }
-            .buttonStyle(.plain)
-            .disabled(revealURL == nil)
-            .opacity(revealURL == nil ? 0.35 : 1)
-            .help(loc.t(.revealInFinder))
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(hovering ? p.cardElevated : p.card, in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).stroke(hovering ? p.line.opacity(1.2) : p.line, lineWidth: 1))
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .background(hovering ? p.cardElevated : p.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(hovering ? p.line.opacity(1.25) : p.line, lineWidth: 1)
+        )
+        .opacity(item.enabled ? 1 : 0.72)
         .onHover { inside in
             withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
+        }
+        .contextMenu {
+            Button(loc.t(.startupDetailTitle)) { showingDetail = true }
+            if !item.path.isEmpty {
+                Button(loc.t(.copyPath)) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(item.path, forType: .string)
+                }
+            }
+            if revealURL != nil {
+                Button(loc.t(.revealInFinder)) { revealInFinder() }
+            }
+            if canToggle {
+                Divider()
+                Button(loc.t(.clickToToggle)) { onToggle() }
+            }
         }
     }
 
@@ -640,66 +794,118 @@ private struct StartupItemRow: View {
         Group {
             if let url = item.appURL {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                    .resizable().frame(width: 36, height: 36)
-            } else {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(LinearGradient(colors: [p.accentSecondary, p.accent.opacity(0.65)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .resizable()
                     .frame(width: 36, height: 36)
-                    .overlay(Text(String(item.name.prefix(1))).font(.system(size: 15, weight: .bold)).foregroundStyle(p.accentOnFill))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .shadow(color: .black.opacity(theme.isDark ? 0.28 : 0.10), radius: 4, y: 1.5)
+            } else {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(sourceStyle.tint.opacity(0.14))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(sourceStyle.tint.opacity(0.24), lineWidth: 1)
+                    )
+                    .overlay {
+                        Text(String(item.name.prefix(1)).uppercased())
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .foregroundStyle(sourceStyle.tint)
+                    }
+                    .frame(width: 36, height: 36)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private var detailPopover: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(loc.t(.startupDetailTitle))
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(p.ink)
-            detailField(label: loc.t(.startupPathLabel), value: item.path)
-            if !item.executablePath.isEmpty {
-                detailField(label: loc.t(.startupExecLabel), value: item.executablePath)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                iconView
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name)
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(p.ink)
+                        .lineLimit(1)
+                    Text(sourceLabel)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(sourceStyle.tint)
+                }
+                Spacer(minLength: 8)
             }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+
+            Divider().overlay(p.line)
+
+            VStack(alignment: .leading, spacing: 10) {
+                detailField(id: "path", label: loc.t(.startupPathLabel), value: item.path)
+                if !item.executablePath.isEmpty {
+                    detailField(id: "exec", label: loc.t(.startupExecLabel), value: item.executablePath)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+
             if let url = revealURL {
+                Divider().overlay(p.line)
                 HStack {
                     Spacer()
                     Button {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     } label: {
-                        Label(loc.t(.revealInFinder), systemImage: "folder")
-                            .font(.system(size: 11, weight: .medium))
+                        HStack(spacing: 5) {
+                            Image(systemName: "folder")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(loc.t(.revealInFinder))
+                                .font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(p.accentOnFill)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(
+                            LinearGradient(colors: [p.accent, p.accentSecondary], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
                     }
+                    .buttonStyle(.plain)
                 }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(p.footerTop.opacity(0.65))
             }
         }
-        .padding(14)
-        .frame(width: 340)
+        .frame(width: 360)
         .background(p.card)
     }
 
-    private func detailField(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+    private func detailField(id: String, label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(label)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(p.muted)
                 Spacer()
                 Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(value, forType: .string)
+                    copiedField = id
+                    Task {
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        if copiedField == id { copiedField = nil }
+                    }
                 } label: {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 10.5))
+                    Image(systemName: copiedField == id ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(p.accent)
+                        .frame(width: 22, height: 22)
+                        .background(p.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help(loc.t(.copyPath))
             }
             Text(value)
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(p.ink)
                 .textSelection(.enabled)
                 .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .background(p.inputBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(p.line, lineWidth: 1))
         }
     }
 
@@ -712,6 +918,36 @@ private struct StartupItemRow: View {
     private func revealInFinder() {
         guard let url = revealURL else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+}
+
+private struct StartupRowIconButton: View {
+    let symbol: String
+    let tint: Color
+    let restColor: Color
+    var disabled = false
+    let helpText: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(hovering && !disabled ? tint : restColor)
+                .frame(width: 28, height: 28)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(hovering && !disabled ? tint.opacity(0.14) : Color.clear)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .help(helpText)
+        .onHover { active in
+            withAnimation(.easeOut(duration: 0.12)) { hovering = active }
+        }
     }
 }
 

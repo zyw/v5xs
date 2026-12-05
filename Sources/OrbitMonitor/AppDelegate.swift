@@ -19,37 +19,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var uninstallerWindow: NSWindow?
     private var previewWindow: NSWindow?
     private var animationTimer: Timer?
+    private var currentAnimationInterval: TimeInterval = 0
+    private var isScreenSleeping = false
     private var cancellables: Set<AnyCancellable> = []
-    private var accessibilityObserver: NSObjectProtocol?
+    private var workspaceObservers: [NSObjectProtocol] = []
     /// 自动更新的后台编排任务；退出前要取消。
     private var autoUpdateTask: Task<Void, Never>?
     private var animationFrame = 0
-    private var lastFrame: TimeInterval = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        setupMainMenu()
         popover.behavior = .transient
         popover.appearance = store.theme.nsAppearance
-        let panelController = NSHostingController(
-            rootView: ThemedRoot(store: store) {
-                MonitorPanel(
-                    store: self.store,
-                    updates: self.updates,
-                    updateFlow: self.updateFlow,
-                    onOpenSettings: { [weak self] in
-                        self?.openSettings()
-                    },
-                    onOpenUpdateSettings: { [weak self] in
-                        self?.showSettings(section: .update)
-                    },
-                    onOpenUninstaller: { [weak self] in
-                        self?.openUninstaller()
-                    }
-                )
-            }.localized(localization)
-        )
-        panelController.sizingOptions = [.preferredContentSize]
-        popover.contentViewController = panelController
+        popover.delegate = self
         // 启动时直接走 updateIcon：它会根据「是否暂停」决定显示动物还是暂停图标，
         // 不能在这里硬写动物帧，否则若上次退出时处于暂停状态，重启后会错误地显示动画。
         updateIcon()
@@ -58,9 +41,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(statusClicked)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        store.onPaceChanged = { [weak self] _ in
+            self?.syncAnimationTimer()
+        }
         store.start()
         startAutoUpdate()
-        lastFrame = ProcessInfo.processInfo.systemUptime
         store.$animationPaused
             .dropFirst()
             .sink { [weak self] paused in
@@ -73,13 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.applyAppearance(theme)
             }
             .store(in: &cancellables)
-        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncAnimationTimer() }
-        }
+        registerWorkspaceObservers()
         syncAnimationTimer()
         if ProcessInfo.processInfo.arguments.contains("--preview-window") {
             let window = NSWindow(
@@ -92,33 +71,118 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.appearance = store.theme.nsAppearance
             window.isReleasedWhenClosed = false
             window.delegate = self
-            window.contentView = NSHostingView(
-                rootView: ThemedRoot(store: store) {
-                    MonitorPanel(
-                        store: self.store,
-                        updates: self.updates,
-                        updateFlow: self.updateFlow,
-                        onOpenSettings: { [weak self] in
-                            self?.openSettings()
-                        },
-                        onOpenUpdateSettings: { [weak self] in
-                            self?.showSettings(section: .update)
-                        },
-                        onOpenUninstaller: { [weak self] in
-                            self?.openUninstaller()
-                        }
-                    )
-                }.localized(localization)
-            )
+            window.contentView = NSHostingView(rootView: makeMonitorRootView())
             window.center()
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             previewWindow = window
+            store.setPanelVisible(true)
         }
         // 调试入口：直接打开设置窗口，便于在无辅助功能权限时检查「更新」分区。
         if ProcessInfo.processInfo.arguments.contains("--settings-window") {
             openSettings()
         }
+    }
+
+    /// `.accessory` 菜单栏应用没有 Storyboard/Nib 默认主菜单，必须手动挂上 Edit 菜单，
+    /// 否则系统无法把 ⌘V / ⌘C / ⌘X / ⌘A / ⌘Z 等快捷键路由到 TextField / TextEditor 的 First Responder。
+    private func setupMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: localization.t(.menuQuit), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        let pastePlain = NSMenuItem(
+            title: "Paste and Match Style",
+            action: #selector(NSTextView.pasteAsPlainText(_:)),
+            keyEquivalent: "V"
+        )
+        pastePlain.keyEquivalentModifierMask = [.command, .option, .shift]
+        editMenu.addItem(pastePlain)
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        NSApp.mainMenu = mainMenu
+    }
+
+    private func makeMonitorRootView() -> some View {
+        ThemedRoot(store: store) {
+            MonitorPanel(
+                store: self.store,
+                updates: self.updates,
+                updateFlow: self.updateFlow,
+                onOpenSettings: { [weak self] in
+                    self?.openSettings()
+                },
+                onOpenUpdateSettings: { [weak self] in
+                    self?.showSettings(section: .update)
+                },
+                onOpenUninstaller: { [weak self] in
+                    self?.openUninstaller()
+                }
+            )
+        }.localized(localization)
+    }
+
+    private func ensurePopoverContentViewController() {
+        guard popover.contentViewController == nil else { return }
+        let panelController = NSHostingController(rootView: makeMonitorRootView())
+        panelController.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = panelController
+    }
+
+    private func registerWorkspaceObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        workspaceObservers.append(center.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncAnimationTimer() }
+        })
+        for sleepName in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            workspaceObservers.append(center.addObserver(
+                forName: sleepName,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.handleScreenSleep(true) }
+            })
+        }
+        for wakeName in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspaceObservers.append(center.addObserver(
+                forName: wakeName,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.handleScreenSleep(false) }
+            })
+        }
+    }
+
+    private func handleScreenSleep(_ sleeping: Bool) {
+        guard isScreenSleeping != sleeping else { return }
+        isScreenSleeping = sleeping
+        store.setScreenSleeping(sleeping)
+        syncAnimationTimer()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -127,10 +191,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         animationTimer?.invalidate()
         animationTimer = nil
         cancellables.removeAll()
-        if let accessibilityObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(accessibilityObserver)
-            self.accessibilityObserver = nil
+        let center = NSWorkspace.shared.notificationCenter
+        for observer in workspaceObservers {
+            center.removeObserver(observer)
         }
+        workspaceObservers.removeAll()
     }
 
     // Closing the uninstaller (or settings) window must not terminate the menu bar app.
@@ -193,32 +258,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
-    /// 按动画暂停状态与系统「减弱动态效果」同步定时器：暂停时彻底停表，避免空转唤醒。
+    /// 按动画暂停状态、系统「减弱动态效果」、锁屏状态与当前帧率同步定时器：
+    /// 1) 暂停/锁屏时彻底停表并释放帧缓存；
+    /// 2) 运行时直接按 `store.pace.frameInterval` 调度，彻底告别 60Hz 空转轮询。
     private func syncAnimationTimer(paused: Bool? = nil) {
         let isPaused = paused ?? store.animationPaused
         let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if isPaused || reducedMotion {
+        let trayAnimationActive = !isPaused && !reducedMotion
+        store.setTrayAnimationActive(trayAnimationActive)
+
+        if !trayAnimationActive || isScreenSleeping {
             animationTimer?.invalidate()
             animationTimer = nil
-            updateIcon(paused: isPaused)
+            currentAnimationInterval = 0
+            if !trayAnimationActive {
+                updateIcon(paused: isPaused)
+                StatusAnimal.clearAnimalCache()
+            }
             return
         }
-        guard animationTimer == nil else { return }
-        lastFrame = ProcessInfo.processInfo.systemUptime
-        // AnimalPace 最快为 30fps（0.033s）；60Hz + 小容差即可保证帧间隔且降低唤醒开销。
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateIcon() }
+
+        let targetInterval = store.pace.frameInterval
+        // 仅在尚未建表或帧间隔变化超过 8% 时重建定时器，避免每次采样都抖动重建。
+        if animationTimer == nil || abs(targetInterval - currentAnimationInterval) / max(currentAnimationInterval, 0.001) >= 0.08 {
+            animationTimer?.invalidate()
+            currentAnimationInterval = targetInterval
+            let timer = Timer(timeInterval: targetInterval, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.advanceAnimationFrame() }
+            }
+            timer.tolerance = min(targetInterval * 0.15, 0.02)
+            RunLoop.main.add(timer, forMode: .common)
+            animationTimer = timer
         }
-        timer.tolerance = 0.004
-        RunLoop.main.add(timer, forMode: .common)
-        animationTimer = timer
+    }
+
+    private func advanceAnimationFrame() {
+        animationFrame &+= 1
+        statusItem.button?.image = StatusAnimal.image(animal: store.animal, frame: animationFrame)
     }
 
     private func updateIcon(paused: Bool? = nil) {
         let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let now = ProcessInfo.processInfo.systemUptime
         if (paused ?? store.animationPaused) || reducedMotion {
-            lastFrame = now
             animationFrame = 0
             // 暂停时显示 Logo 图标，而不是把动物冻在第 0 帧——
             // 后者看起来像卡住的动画，分不清「暂停」和「不动」。
@@ -228,25 +309,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 statusItem.button?.image = pausedImage
             }
             return
-        } else {
-            let interval = store.pace.frameInterval
-            let elapsed = now - lastFrame
-            guard elapsed >= interval else { return }
-            let steps = Int(elapsed / interval)
-            animationFrame += steps
-            lastFrame = now - elapsed.truncatingRemainder(dividingBy: interval)
         }
         statusItem.button?.image = StatusAnimal.image(animal: store.animal, frame: animationFrame)
     }
 
     @objc private func statusClicked() {
-        guard let button = statusItem.button else { return }
+        guard statusItem.button != nil else { return }
         if NSApp.currentEvent?.type == .rightMouseUp {
             showShortcutMenu()
         } else if popover.isShown {
             popover.performClose(nil)
         } else {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            openPanel()
             popover.contentViewController?.view.window?.makeKey()
         }
     }
@@ -309,6 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openPanel() {
         guard let button = statusItem.button else { return }
+        ensurePopoverContentViewController()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
@@ -376,6 +451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @discardableResult
     private func openSettingsWindow() -> NSWindow? {
+        store.ensureGPUDetailsLoaded()
         if settingsWindow == nil {
             // 高度按内容自适应：Form 的固有高度会随分区数量与说明文字变化，
             // 写死窗口高度会在内容变多时立刻出现滚动条。这里用 NSHostingController
@@ -425,13 +501,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showUninstaller(tab: UninstallerTab) {
         if uninstallerWindow == nil {
-            let window = NSWindow(
+            let window = AlignedTitlebarWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 980, height: 780),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered,
                 defer: false
             )
             window.title = localization.t(.uninstallerWindowTitle)
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+            window.collectionBehavior.insert(.fullScreenPrimary)
             window.appearance = store.theme.nsAppearance
             window.isReleasedWhenClosed = false
             window.delegate = self
@@ -445,8 +525,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             uninstallerWindow = window
             window.center()
+            window.alignTrafficLights()
         }
         uninstallerWindow?.makeKeyAndOrderFront(nil)
+        (uninstallerWindow as? AlignedTitlebarWindow)?.alignTrafficLights()
         NSApp.activate(ignoringOtherApps: true)
         NotificationCenter.default.post(
             name: .switchUninstallerTab,
@@ -465,12 +547,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+extension AppDelegate: NSPopoverDelegate {
+    func popoverWillShow(_ notification: Notification) {
+        ensurePopoverContentViewController()
+        store.setPanelVisible(true)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        // 面板关闭后立即释放 SwiftUI 视图树与 Charts 渲染缓存，显著降低常驻内存。
+        popover.contentViewController = nil
+        store.setPanelVisible(previewWindow != nil)
+    }
+}
+
 extension AppDelegate: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
+        window.contentViewController = nil
+        window.contentView = nil
         if window === uninstallerWindow { uninstallerWindow = nil }
         else if window === settingsWindow { settingsWindow = nil }
-        else if window === previewWindow { previewWindow = nil }
+        else if window === previewWindow {
+            previewWindow = nil
+            store.setPanelVisible(popover.isShown)
+        }
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        (notification.object as? AlignedTitlebarWindow)?.alignTrafficLights()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        (notification.object as? AlignedTitlebarWindow)?.alignTrafficLights()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        (notification.object as? AlignedTitlebarWindow)?.alignTrafficLights()
+    }
+}
+
+/// 将系统红绿灯按钮垂直居中对齐到 40pt 融合顶栏的中线。
+private final class AlignedTitlebarWindow: NSWindow {
+    static let unifiedHeaderHeight: CGFloat = 40
+
+    override func layoutIfNeeded() {
+        super.layoutIfNeeded()
+        alignTrafficLights()
+    }
+
+    func alignTrafficLights() {
+        guard !styleMask.contains(.fullScreen) else { return }
+        let targetCenterFromTop = Self.unifiedHeaderHeight / 2
+        for type: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = standardWindowButton(type), let superview = button.superview else { continue }
+            let desiredOriginY = max(0, superview.bounds.height - targetCenterFromTop - button.frame.height / 2)
+            if abs(button.frame.origin.y - desiredOriginY) > 0.5 {
+                var frame = button.frame
+                frame.origin.y = desiredOriginY
+                button.frame = frame
+            }
+        }
     }
 }
 

@@ -34,13 +34,28 @@ final class PrivacyMonitor: @unchecked Sendable {
         ]
     }
 
+    private let cacheLock = NSLock()
+    private var bundleNameCache: [String: String] = [:]
+
     private func displayName(forPid pid: Int32, bundleID: String?) -> String? {
         guard let bundleID else { return nil }
         if let override = appNameOverrides[bundleID] { return override }
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            return url.deletingPathExtension().lastPathComponent
+        cacheLock.lock()
+        if let cached = bundleNameCache[bundleID] {
+            cacheLock.unlock()
+            return cached.isEmpty ? nil : cached
         }
-        return nil
+        cacheLock.unlock()
+
+        let resolved = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?
+            .deletingPathExtension().lastPathComponent
+        cacheLock.lock()
+        if bundleNameCache.count >= 64 {
+            bundleNameCache.removeAll(keepingCapacity: true)
+        }
+        bundleNameCache[bundleID] = resolved ?? ""
+        cacheLock.unlock()
+        return resolved
     }
 
     private struct AudioProcessActivity {
