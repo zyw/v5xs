@@ -108,27 +108,34 @@ struct HiddenFilesPanel: View {
                     helpIdle: loc.t(.refreshHelp)
                 ) { model.refresh() }
             }
-            // Statistics line with critical files count
-            if model.criticalFilesCount > 0 {
-                Text(String(format: loc.t(.statisticsWithCritical), model.items.count, ByteCountFormatter.string(fromByteCount: model.totalSize, countStyle: .file), model.criticalFilesCount))
-                    .font(.system(size: 12))
-                    .foregroundStyle(p.muted)
-            }
         }
         .padding(.horizontal, 24).padding(.vertical, 12)
     }
 
     private var controlBar: some View {
         HStack(spacing: 8) {
+            // Statistics on the left
+            if model.criticalFilesCount > 0 {
+                Text(String(format: loc.t(.statisticsWithCritical), model.items.count, ByteCountFormatter.string(fromByteCount: model.totalSize, countStyle: .file), model.criticalFilesCount))
+                    .font(.system(size: 12))
+                    .foregroundStyle(p.muted)
+            }
+            Spacer()
+            // Filter tabs
             ForEach(HiddenFilesFilter.allCases, id: \.self) { option in
                 filterPill(option)
             }
-            Spacer()
+            // Separator
+            Rectangle()
+                .fill(p.line)
+                .frame(width: 1, height: 16)
+                .padding(.horizontal, 4)
+            // Sort buttons
             ForEach(HiddenFilesSort.allCases, id: \.self) { option in
                 sortPill(option)
             }
         }
-        .padding(.horizontal, 26).padding(.vertical, 8)
+        .padding(.horizontal, 24).padding(.vertical, 8)
     }
 
     private func filterPill(_ option: HiddenFilesFilter) -> some View {
@@ -501,10 +508,10 @@ private struct HiddenFileRow: View {
             Button(loc.t(.editNoteMenu)) { noteDraft.wrappedValue = item.userNote ?? ""; noteItem = item }
             Button(loc.t(.confirmMoveToTrash)) { pendingDelete.wrappedValue = item }.disabled(item.isProtected)
         }
-        .overlay(alignment: .bottom) {
+        .overlay(alignment: .bottomTrailing) {
             if hovering {
                 hoverTooltip
-                    .offset(y: 8)
+                    .offset(x: -140, y: 8)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
