@@ -283,8 +283,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         themeChoice.submenu = themes
         menu.addItem(themeChoice)
         let appManager = NSMenuItem(title: localization.t(.menuAppManager), action: #selector(openUninstaller), keyEquivalent: "")
+        let hiddenFiles = NSMenuItem(title: localization.t(.menuHiddenFiles), action: #selector(openHiddenFiles), keyEquivalent: "")
         appManager.target = self
+        hiddenFiles.target = self
         menu.addItem(appManager)
+        menu.addItem(hiddenFiles)
         menu.addItem(.separator())
         let login = NSMenuItem(title: localization.t(.menuLoginAtStartup), action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
@@ -413,6 +416,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openUninstaller() {
+        showUninstaller(tab: .uninstall)
+    }
+
+    @objc private func openHiddenFiles() {
+        showUninstaller(tab: .hiddenFiles)
+    }
+
+    private func showUninstaller(tab: UninstallerTab) {
         if uninstallerWindow == nil {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 980, height: 780),
@@ -429,7 +440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 rootView: ThemedRoot(store: store) {
                     UninstallerPanel(onTitleChange: { [weak window] title in
                         window?.title = title
-                    })
+                    }, initialTab: tab, isActive: true)
                 }.localized(localization)
             )
             uninstallerWindow = window
@@ -437,6 +448,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         uninstallerWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        NotificationCenter.default.post(
+            name: .switchUninstallerTab,
+            object: nil,
+            userInfo: ["tab": tab]
+        )
     }
 
     @objc private func quitApp() { NSApp.terminate(nil) }

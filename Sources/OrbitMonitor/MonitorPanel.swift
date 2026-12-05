@@ -1022,7 +1022,21 @@ struct SettingsPanel: View {
                 Text(localization.t(.appCacheHint))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                Picker(localization.t(.settingsScanDepth), selection: Binding(
+                    get: { max(1, min(UserDefaults.standard.integer(forKey: HiddenFilesScanner.scanDepthKey), 3)) },
+                    set: { UserDefaults.standard.set($0, forKey: HiddenFilesScanner.scanDepthKey) }
+                )) {
+                    Text("1").tag(1)
+                    Text("2").tag(2)
+                    Text("3").tag(3)
+                }
+                .pickerStyle(.segmented)
+                Text(localization.t(.scanDepthDescription))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+
         }
         .formStyle(.grouped)
     }

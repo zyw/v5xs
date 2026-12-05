@@ -450,17 +450,25 @@ private final class UninstallerModel: ObservableObject {
 enum UninstallerTab: String, CaseIterable {
     case uninstall
     case startup
+    case hiddenFiles
 
     var title: String {
         switch self {
         case .uninstall: return Strings.current(.uninstall)
         case .startup: return Strings.current(.startupItemsTab)
+        case .hiddenFiles: return Strings.current(.hiddenFilesTab)
         }
     }
 }
 
+extension Notification.Name {
+    static let switchUninstallerTab = Notification.Name("switchUninstallerTab")
+}
+
 struct UninstallerPanel: View {
     var onTitleChange: ((String) -> Void)? = nil
+    var initialTab: UninstallerTab = .uninstall
+    var isActive = false
 
     @StateObject private var model = UninstallerModel()
     @StateObject private var startupModel = StartupModel()
@@ -542,14 +550,25 @@ struct UninstallerPanel: View {
                 )
                 .opacity(activeTab == .startup ? 1 : 0)
                 .allowsHitTesting(activeTab == .startup)
+                HiddenFilesPanel(isActive: activeTab == .hiddenFiles && isActive)
+                    .opacity(activeTab == .hiddenFiles ? 1 : 0)
+                    .allowsHitTesting(activeTab == .hiddenFiles)
             }
         }
         .frame(minWidth: 760, minHeight: 560)
         .background(p.background)
         .foregroundStyle(p.ink)
         .background { keyboardShortcuts }
-        .onAppear { syncWindowTitle() }
+        .onAppear {
+            activeTab = initialTab
+            syncWindowTitle()
+        }
         .onChange(of: activeTab) { _, _ in syncWindowTitle() }
+        .onReceive(NotificationCenter.default.publisher(for: .switchUninstallerTab)) { notification in
+            if let tab = notification.userInfo?["tab"] as? UninstallerTab {
+                activeTab = tab
+            }
+        }
     }
 
     private func syncWindowTitle() {
@@ -558,6 +577,8 @@ struct UninstallerPanel: View {
             onTitleChange?(loc.t(.uninstallerWindowTitle))
         case .startup:
             onTitleChange?("v5xs · \(loc.t(.startupItemsTab))")
+        case .hiddenFiles:
+            onTitleChange?("v5xs · \(loc.t(.hiddenFilesTab))")
         }
     }
 
@@ -598,7 +619,7 @@ struct UninstallerPanel: View {
                     .clipShape(RoundedRectangle(cornerRadius: 7))
             }
             Text("v5xs").font(.system(size: 14, weight: .bold)).foregroundStyle(p.ink)
-            Text(activeTab == .uninstall ? loc.t(.uninstallTitle) : loc.t(.startupItemsTab))
+            Text(activeTab.title)
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(p.accent)
             Spacer()
             HStack(spacing: 2) {
