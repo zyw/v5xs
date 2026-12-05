@@ -424,18 +424,10 @@ private struct HiddenFileRow: View {
                     Text(item.userNote ?? item.note)
                         .font(.system(size: 11)).foregroundStyle(item.userNote == nil ? p.muted : p.accent).lineLimit(1)
                 }
-                // File type and size in one line (PRD 2.4, option A)
-                HStack(spacing: 6) {
-                    Text(item.isDirectory ? loc.t(.typeFolder) : loc.t(.typeFile))
-                        .font(.system(size: 10))
-                        .foregroundStyle(p.faint)
-                    Text("·")
-                        .font(.system(size: 10))
-                        .foregroundStyle(p.faint)
-                    Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
-                        .font(.system(size: 10))
-                        .foregroundStyle(p.faint)
-                }
+                // File type only (size shown on right side)
+                Text(item.isDirectory ? loc.t(.typeFolder) : loc.t(.typeFile))
+                    .font(.system(size: 10))
+                    .foregroundStyle(p.faint)
             }
             Spacer()
             // Show size when not active (right side)
