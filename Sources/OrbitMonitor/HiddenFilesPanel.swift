@@ -25,9 +25,9 @@ struct HiddenFilesPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !model.guideDismissed { guideBar }
             hero
             controlBar
+            if !model.guideDismissed { guideBar }
             Divider().overlay(p.line)
             list
             Divider().overlay(p.line)
@@ -64,48 +64,56 @@ struct HiddenFilesPanel: View {
 
     private var guideBar: some View {
         HStack(spacing: 10) {
-            Text(loc.t(.hiddenFilesGuideText)).font(.system(size: 12.5)).foregroundStyle(p.ink)
+            Text("💡 " + loc.t(.hiddenFilesGuideText)).font(.system(size: 12.5)).foregroundStyle(p.ink)
             Spacer()
             Button(loc.t(.guideDismiss)) { model.dismissGuide() }
                 .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.accent)
                 .buttonStyle(.plain)
         }
         .padding(.horizontal, 24).padding(.vertical, 10)
-        .background(p.accent.opacity(0.10))
+        .background(p.amber.opacity(0.15))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(loc.t(.hiddenFilesGuideText))
     }
 
     private var hero: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(loc.t(.hiddenFilesHeroLabel)).font(.system(size: 11)).foregroundStyle(p.faint)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(ByteCountFormatter.string(fromByteCount: model.totalSize, countStyle: .file))
-                        .font(.system(size: 34, weight: .heavy, design: .rounded))
-                        .foregroundStyle(LinearGradient(colors: [p.accent, p.accentSecondary], startPoint: .leading, endPoint: .trailing))
-                        .accessibilityLabel(String(format: loc.t(.a11yTotalSize), ByteCountFormatter.string(fromByteCount: model.totalSize, countStyle: .file)))
-                    Text(String(format: loc.t(.itemsCountFormat), model.filteredItems.count))
-                        .font(.system(size: 11, weight: .bold)).foregroundStyle(p.accentOnFill)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(p.accent, in: Capsule())
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(loc.t(.hiddenFilesHeroLabel)).font(.system(size: 11)).foregroundStyle(p.faint)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(ByteCountFormatter.string(fromByteCount: model.totalSize, countStyle: .file))
+                            .font(.system(size: 34, weight: .heavy, design: .rounded))
+                            .foregroundStyle(LinearGradient(colors: [p.accent, p.accentSecondary], startPoint: .leading, endPoint: .trailing))
+                            .accessibilityLabel(String(format: loc.t(.a11yTotalSize), ByteCountFormatter.string(fromByteCount: model.totalSize, countStyle: .file)))
+                        Text(String(format: loc.t(.itemsCountFormat), model.filteredItems.count))
+                            .font(.system(size: 11, weight: .bold)).foregroundStyle(p.accentOnFill)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(p.accent, in: Capsule())
+                    }
+                    Text(String(format: "%.1f%%", model.diskPercentage)).font(.system(size: 12)).foregroundStyle(p.muted)
                 }
-                Text(String(format: "%.1f%%", model.diskPercentage)).font(.system(size: 12)).foregroundStyle(p.muted)
+                Spacer()
+                ThemedSearchField(placeholder: loc.t(.searchHiddenFilesPlaceholder), text: $model.searchText, focused: $searchFocused, width: 240)
+                Button { model.prepareBatchClean() } label: {
+                    Text(loc.t(.hiddenFilesCleanButton))
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.accentOnFill)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(p.accent, in: Capsule())
+                }.buttonStyle(.plain)
+                ThemedRefreshButton(
+                    loading: model.isScanning,
+                    hasItems: !model.items.isEmpty,
+                    helpLoading: loc.t(.scanningHelp),
+                    helpIdle: loc.t(.refreshHelp)
+                ) { model.refresh() }
             }
-            Spacer()
-            ThemedSearchField(placeholder: loc.t(.searchHiddenFilesPlaceholder), text: $model.searchText, focused: $searchFocused, width: 240)
-            ThemedRefreshButton(
-                loading: model.isScanning,
-                hasItems: !model.items.isEmpty,
-                helpLoading: loc.t(.scanningHelp),
-                helpIdle: loc.t(.refreshHelp)
-            ) { model.refresh() }
-            Button { model.prepareBatchClean() } label: {
-                Text(loc.t(.hiddenFilesCleanButton))
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.accentOnFill)
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(p.accent, in: Capsule())
-            }.buttonStyle(.plain)
+            // Statistics line with critical files count
+            if model.criticalFilesCount > 0 {
+                Text(String(format: loc.t(.statisticsWithCritical), model.items.count, ByteCountFormatter.string(fromByteCount: model.totalSize, countStyle: .file), model.criticalFilesCount))
+                    .font(.system(size: 12))
+                    .foregroundStyle(p.muted)
+            }
         }
         .padding(.horizontal, 24).padding(.vertical, 12)
     }
@@ -430,10 +438,15 @@ private struct HiddenFileRow: View {
                     .foregroundStyle(p.faint)
             }
             Spacer()
-            // Show size when not active (right side)
+            // Show size with label when not active (right side)
             if !isActive {
-                Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.ink)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(item.sizeLoading ? loc.t(.calculatingSize) : ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.ink)
+                    Text(loc.t(.colSize))
+                        .font(.system(size: 10))
+                        .foregroundStyle(p.faint)
+                }
             }
             if !item.hasPermission {
                 Text(loc.t(.noPermission))
@@ -465,9 +478,8 @@ private struct HiddenFileRow: View {
                     Text("—").font(.system(size: 11)).foregroundStyle(p.faint)
                 }
             }
-            // Action buttons - hidden when not active, visible when active
+            // Action buttons - always visible per prototype
             actionButtons
-                .opacity(isActive ? 1.0 : 0.0)
                 .frame(width: 120, alignment: .trailing)
         }
         .padding(.horizontal, 12).padding(.vertical, 12)

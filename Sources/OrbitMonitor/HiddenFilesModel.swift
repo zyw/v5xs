@@ -82,6 +82,10 @@ final class HiddenFilesModel: ObservableObject {
         return totalSize - previous
     }
 
+    var criticalFilesCount: Int {
+        items.filter { $0.riskLevel == .dangerous || $0.riskLevel == .caution }.count
+    }
+
     var scanDepth: Int {
         max(1, min(3, UserDefaults.standard.integer(forKey: Self.depthKey)))
     }

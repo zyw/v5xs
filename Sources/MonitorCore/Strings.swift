@@ -88,7 +88,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case copyPathMenu, copyFullPathMenu, revealInFinderMenu, openInTerminalMenu
     case openInEditorMenu, editNoteMenu
     case searchHiddenFilesPlaceholder, scanningHomeDirectory, scanningHelp, refreshHelp
-    case noMatchingHiddenFiles, itemsCountFormat, operationFailedTitle
+    case noMatchingHiddenFiles, itemsCountFormat, operationFailedTitle, statisticsWithCritical
     case batchCleanFailed, batchCleanTitle, batchCleanConfirm, batchCleanCancel
     case lastScanLabel, expandedSummary, collapseSummary, timeRecent, timeStale
     // Hidden Files — Accessibility
@@ -525,6 +525,7 @@ public enum Strings {
         .refreshHelp: "刷新",
         .noMatchingHiddenFiles: "没有找到匹配的隐藏文件",
         .itemsCountFormat: "%d 个隐藏项",
+        .statisticsWithCritical: "共 %d 个隐藏项 · 占用 %@  ⚠️ %d 个关键文件",
         .operationFailedTitle: "操作失败",
         .batchCleanFailed: "无法移动 %d 个缓存项",
         .batchCleanTitle: "清理安全缓存",
@@ -948,6 +949,7 @@ public enum Strings {
         .refreshHelp: "重新整理",
         .noMatchingHiddenFiles: "沒有找到匹配的隱藏檔案",
         .itemsCountFormat: "%d 個隱藏項",
+        .statisticsWithCritical: "共 %d 個隱藏項 · 佔用 %@  ⚠️ %d 個關鍵檔案",
         .operationFailedTitle: "操作失敗",
         .batchCleanFailed: "無法移動 %d 個快取項",
         .batchCleanTitle: "清理安全快取",
@@ -1371,6 +1373,7 @@ public enum Strings {
         .refreshHelp: "Refresh",
         .noMatchingHiddenFiles: "No matching hidden files",
         .itemsCountFormat: "%d items",
+        .statisticsWithCritical: "%d hidden items · %@  ⚠️ %d critical files",
         .operationFailedTitle: "Operation Failed",
         .batchCleanFailed: "Failed to move %d cache items",
         .batchCleanTitle: "Clean Safe Caches",
