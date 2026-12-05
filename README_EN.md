@@ -7,7 +7,7 @@ Keep a lively little animal in your macOS menu bar — it runs faster the busier
 v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. It shows a single animal silhouette in the menu bar: the busier the system, the faster it runs, staying smooth even at low load. Left-click opens the floating monitor panel; right-click swaps the character, switches themes, or opens Settings.
 
 <p align="center">
-  <img src="promo/v5xs-promo-cover.png" width="100%" alt="v5xs v0.2.0 promotional overview" />
+  <img src="promo/v5xs-promo-cover.png" width="100%" alt="v5xs v0.3.0 promotional overview" />
 </p>
 
 <p align="center">
@@ -23,8 +23,9 @@ v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. 
 - **Compact Media & Privacy Card**: adjust default output device volume, mute/unmute with one click, and jump straight to macOS Sound Settings; uses the CoreAudio process object API alongside Camera and Microphone indicators to show which app is actively playing audio.
 - **Peripheral Battery**: accurately distinguishes Mac battery states (`Charging` / `Connected to Power` / `On Battery`), displayed in circular rings alongside connected Bluetooth mice and keyboards.
 - **Top 10 High-Usage Processes**: scrollable top 10 list sorted by memory or CPU; protected process guard prevents terminating core macOS/session processes; **Terminate** sends a standard quit event to GUI apps first, while **Force Quit** asks for confirmation and uses a two-stage grace period.
+- **Home Hidden Files Manager**: Scans every hidden file and folder in your home directory, backed by a 50+ entry dotfile knowledge base with four risk levels (`Safe` / `Caution` / `Dangerous` / `Protected`); supports seven-color tags & searchable notes, filtering by category / tag / keyword, trash-backed deletion with one-click undo, and one-click safe cleanup of whitelisted caches.
 - **Deep App Uninstaller**: click **App Manager** at the top of the panel to open a dedicated window; sort by name / size / last-used / install date; scans remnants across `~/Library`, underscore bundle IDs, `Vendor/Product` subfolders, `~/.*`, XDG directories, and `/var/folders/.../T/`; keeps `Group Containers` opt-in, filters symlinks & high-risk dotfiles, and runs `launchctl bootout` before trashing `LaunchAgents`.
-- **Startup Items Manager**: lists login items, LaunchAgents & LaunchDaemons grouped by source, with one-click enable / disable.
+- **Startup Items Manager**: lists login items, LaunchAgents & LaunchDaemons grouped by source, with one-click enable / disable and summary cards for total / enabled items.
 - **Four Built-in Themes**: **Forest (Dark)**, **Midnight (Dark)**, **Mist (Light)**, and **Warm Paper (Light)** applied consistently across all windows, paired with a global `4pt` trackless hover-only overlay scrollbar.
 - **App List Caching**: scan results are cached locally; the cache duration is adjustable in Settings (default 30 days).
 - **Automatic Updates**: downloads, verifies, replaces and relaunches on background threads — or just notifies you and lets you decide when to install. Supports rendered Markdown release notes and Ed25519-signed manifests.
@@ -76,10 +77,10 @@ v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. 
 
 ### Run directly (recommended)
 
-Download the latest DMG from [Releases](../../releases) (e.g. `v5xs-0.2.0-macOS-26.4-arm64.dmg`) and drag v5xs into the “Applications” folder.
+Download the latest DMG from [Releases](../../releases) (e.g. `v5xs-0.3.0-macOS-26.4-arm64.dmg`) and drag v5xs into the “Applications” folder.
 
 > Gatekeeper may block the first launch (the build is ad-hoc signed); allow it under System Settings → Privacy & Security.
-> Once `0.1.x` or `0.2.0` is installed, later versions can update themselves from within the app.
+> Once `0.1.x`, `0.2.0` or `0.3.0` is installed, later versions can update themselves from within the app.
 
 ### Build from source
 
