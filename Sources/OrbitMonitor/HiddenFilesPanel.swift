@@ -431,37 +431,44 @@ private struct HiddenFileRow: View {
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(p.amber.opacity(0.12), in: Capsule())
             }
-            if let modifiedDate = item.modifiedDate {
-                let timeStyle = timeAgoStyle(modifiedDate)
-                HStack(spacing: 5) {
-                    Text(modifiedDate.formatted(date: .abbreviated, time: .omitted))
-                        .font(.system(size: 11)).foregroundStyle(p.muted)
-                    if let badge = timeStyle.badge {
-                        Text(badge)
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(timeStyle.color)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(timeStyle.color.opacity(0.12), in: Capsule())
+            // Hide date and badge when hovering to give path more space
+            if !hovering {
+                if let modifiedDate = item.modifiedDate {
+                    let timeStyle = timeAgoStyle(modifiedDate)
+                    HStack(spacing: 5) {
+                        Text(modifiedDate.formatted(date: .abbreviated, time: .omitted))
+                            .font(.system(size: 11)).foregroundStyle(p.muted)
+                        if let badge = timeStyle.badge {
+                            Text(badge)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(timeStyle.color)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(timeStyle.color.opacity(0.12), in: Capsule())
+                        }
+                        if isPossiblyAbandoned(modifiedDate) {
+                            Text(loc.t(.possiblyAbandoned))
+                                .font(.system(size: 10)).foregroundStyle(p.faint)
+                        }
                     }
-                    if isPossiblyAbandoned(modifiedDate) {
-                        Text(loc.t(.possiblyAbandoned))
-                            .font(.system(size: 10)).foregroundStyle(p.faint)
-                    }
+                } else {
+                    Text("—").font(.system(size: 11)).foregroundStyle(p.faint)
                 }
-            } else {
-                Text("—").font(.system(size: 11)).foregroundStyle(p.faint)
             }
-            // Action buttons - only visible on hover
-            if hovering {
-                actionButtons
-            }
+            // Action buttons - always visible but with varying opacity
+            actionButtons
+                .opacity(hovering ? 1.0 : 0.4)
+                .frame(width: 120, alignment: .trailing)
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
+        .padding(.horizontal, 12).padding(.vertical, 14)
         .background(hovering ? p.rowHover : Color.clear, in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
-        // #30 VoiceOver: combined row label
+        // #30 VoiceOver: combined row label with accessibility actions
         .accessibilityElement(children: .combine)
         .accessibilityLabel(rowAccessibilityLabel)
+        .accessibilityAction(named: Text(loc.t(.revealInFinderMenu))) { model.revealInFinder(item: item) }
+        .accessibilityAction(named: Text(loc.t(.openInTerminalMenu))) { model.openInTerminal(item: item) }
+        .accessibilityAction(named: Text(loc.t(.editNoteMenu))) { noteDraft.wrappedValue = item.userNote ?? ""; noteItem = item }
+        .accessibilityAction(named: Text(loc.t(.confirmMoveToTrash))) { if !item.isProtected { pendingDelete.wrappedValue = item } }
         .onHover { active in
             hovering = active
         }
