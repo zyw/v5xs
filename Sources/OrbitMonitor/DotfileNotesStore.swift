@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import MonitorCore
 import SwiftUI
@@ -15,15 +16,56 @@ enum DotfileTagColor: String, CaseIterable, Codable, Sendable, Identifiable {
     var id: String { rawValue }
 
     var swiftUIColor: Color {
+        Color(nsColor: nsColor)
+    }
+
+    var nsColor: NSColor {
         switch self {
-        case .red: return Color(red: 1.00, green: 0.23, blue: 0.19)    // #FF3B30
-        case .orange: return Color(red: 1.00, green: 0.58, blue: 0.00) // #FF9500
-        case .yellow: return Color(red: 1.00, green: 0.80, blue: 0.00) // #FFCC00
-        case .green: return Color(red: 0.20, green: 0.78, blue: 0.35)  // #34C759
-        case .blue: return Color(red: 0.00, green: 0.48, blue: 1.00)   // #007AFF
-        case .purple: return Color(red: 0.69, green: 0.32, blue: 0.87) // #AF52DE
-        case .gray: return Color(red: 0.56, green: 0.56, blue: 0.58)   // #8E8E93
+        case .red: return NSColor(srgbRed: 1.00, green: 0.23, blue: 0.19, alpha: 1)    // #FF3B30
+        case .orange: return NSColor(srgbRed: 1.00, green: 0.58, blue: 0.00, alpha: 1) // #FF9500
+        case .yellow: return NSColor(srgbRed: 1.00, green: 0.80, blue: 0.00, alpha: 1) // #FFCC00
+        case .green: return NSColor(srgbRed: 0.20, green: 0.78, blue: 0.35, alpha: 1)  // #34C759
+        case .blue: return NSColor(srgbRed: 0.00, green: 0.48, blue: 1.00, alpha: 1)   // #007AFF
+        case .purple: return NSColor(srgbRed: 0.69, green: 0.32, blue: 0.87, alpha: 1) // #AF52DE
+        case .gray: return NSColor(srgbRed: 0.56, green: 0.56, blue: 0.58, alpha: 1)   // #8E8E93
         }
+    }
+
+    /// 生成非模板的彩色圆点图标，确保 macOS 原生右键菜单（NSMenu）不会将其染成纯黑。
+    func menuSwatchImage(selected: Bool) -> NSImage {
+        let size = NSSize(width: 14, height: 14)
+        let color = nsColor
+        let image = NSImage(size: size, flipped: false) { rect in
+            let diameter: CGFloat = selected ? 12 : 10
+            let circleRect = NSRect(
+                x: (rect.width - diameter) / 2,
+                y: (rect.height - diameter) / 2,
+                width: diameter,
+                height: diameter
+            )
+            let path = NSBezierPath(ovalIn: circleRect)
+            color.setFill()
+            path.fill()
+
+            NSColor.black.withAlphaComponent(0.14).setStroke()
+            path.lineWidth = 0.75
+            path.stroke()
+
+            if selected {
+                let check = NSBezierPath()
+                check.move(to: NSPoint(x: 4.3, y: 7.0))
+                check.line(to: NSPoint(x: 6.2, y: 5.1))
+                check.line(to: NSPoint(x: 9.8, y: 8.9))
+                check.lineWidth = 1.6
+                check.lineCapStyle = .round
+                check.lineJoinStyle = .round
+                NSColor.white.setStroke()
+                check.stroke()
+            }
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 
     var titleKey: StringKey {

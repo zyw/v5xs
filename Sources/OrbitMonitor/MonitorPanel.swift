@@ -990,6 +990,26 @@ struct SettingsPanel: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                let terminals = TerminalLauncher.availableTerminals(includingSelected: store.preferredTerminalApp)
+                HStack {
+                    Picker(localization.t(.settingsTerminalApp), selection: $store.preferredTerminalApp) {
+                        ForEach(terminals) { terminal in
+                            Text(terminal.name).tag(terminal.id)
+                        }
+                    }
+                    Button(localization.t(.settingsTerminalChooseOther)) {
+                        if let picked = TerminalLauncher.pickCustomTerminalApp() {
+                            store.preferredTerminalApp = picked
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                Text(localization.t(.settingsTerminalAppHint))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section(localization.t(.themeLabel)) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(AppTheme.allCases) { item in

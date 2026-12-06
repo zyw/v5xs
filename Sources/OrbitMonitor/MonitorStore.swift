@@ -96,6 +96,10 @@ final class MonitorStore: ObservableObject {
     @Published var appCacheDays: Double {
         didSet { AppListCacheSetting.set(appCacheDays) }
     }
+    /// 「在终端中打开」使用的终端应用标识（Bundle ID 或自定义 `.app` 路径）。
+    @Published var preferredTerminalApp: String {
+        didSet { TerminalLauncher.setPreferredIdentifier(preferredTerminalApp) }
+    }
     /// 是否每 24 小时自动检查更新。
     @Published var autoCheckUpdates: Bool {
         didSet { UserDefaults.standard.set(autoCheckUpdates, forKey: "autoCheckUpdates") }
@@ -134,6 +138,7 @@ final class MonitorStore: ObservableObject {
     private static let themeKey = "appTheme"
     private var pathMonitor: NWPathMonitor?
     private var lastSlowSample: Date?
+    private var lastPanelSlowSample: Date?
     private var lastBluetoothProfilerSample: Date?
     private var lastAudioInteraction: Date?
     private var lastNonZeroAudioVolume: Double = 0.24
@@ -205,6 +210,7 @@ final class MonitorStore: ObservableObject {
         }
         refreshRate = initialRate
         appCacheDays = AppListCacheSetting.days
+        preferredTerminalApp = TerminalLauncher.preferredIdentifier
         // 默认值：自动检查开、自动下载关、自动安装关。
         // 用 object(forKey:) 而不是 bool(forKey:)，以便区分「未设置」与「设为 false」。
         let hasAutoCheck = defaults.object(forKey: "autoCheckUpdates") != nil
@@ -229,15 +235,15 @@ final class MonitorStore: ObservableObject {
             if self.audioOutInUse != status.audioOutInUse { self.audioOutInUse = status.audioOutInUse }
             if self.audioOutProcess != status.audioOutProcess { self.audioOutProcess = status.audioOutProcess }
         }
-        // 仅预热一次 CPU 计数基线，避免常驻托盘启动时立即拉起 CoreBluetooth、NWPathMonitor、
-        // system_profiler 与 ps 等重型采集。完整采集在面板真正打开时按需启动。
-        _ = sampler.cpuUsage()
+        // 启动时即开始轻量核心指标采样（CPU/GPU/网络/磁盘/内存/温度/电量），保证任意时刻打开面板都有连续曲线与最新数值；
+        // 重型采集（ps、system_profiler、CoreBluetooth、隐私与音量监控）仍仅在面板可见时按需执行。
+        sample()
         configureTimer()
     }
 
-    /// 面板（Popover 或预览窗口）显示状态变化时切换采样档位。
-    /// - 显示时：全量采样并启用网络监听、蓝牙电量监听与 GPU 型号读取；
-    /// - 隐藏时：停止重型采集与网络监听，仅在托盘动物开启动画时低频采 CPU 驱动速度。
+    /// 面板（Popover 或预览窗口）显示状态变化时切换面板专属重型采集。
+    /// - 显示时：立即启用网络类型监听、蓝牙电量监听、GPU 型号读取，并刷新进程/外设/隐私/音量；
+    /// - 隐藏时：停止重型采集与网络类型监听，但保持轻量核心采样持续运行，确保图表连贯不断档。
     func setPanelVisible(_ visible: Bool) {
         guard isPanelVisible != visible else { return }
         isPanelVisible = visible
@@ -245,21 +251,21 @@ final class MonitorStore: ObservableObject {
             startPathMonitorIfNeeded()
             bluetoothMonitor.start()
             ensureGPUDetailsLoaded()
-            lastSlowSample = nil
-            sample()
+            lastPanelSlowSample = nil
+            if lastSlowSample == nil {
+                sample()
+            } else {
+                refreshPanelMetrics(at: Date())
+            }
         } else {
             stopPathMonitor()
         }
-        configureTimer()
     }
 
     /// 同步托盘动画是否处于活跃状态（未暂停且未开启系统「减弱动态效果」）。
     func setTrayAnimationActive(_ active: Bool) {
         guard isTrayAnimationActive != active else { return }
         isTrayAnimationActive = active
-        if !isPanelVisible {
-            configureTimer()
-        }
     }
 
     /// 屏幕熄屏/锁屏时彻底暂停后台采样，亮屏后自动恢复。
@@ -267,6 +273,9 @@ final class MonitorStore: ObservableObject {
         guard isScreenSleeping != sleeping else { return }
         isScreenSleeping = sleeping
         configureTimer()
+        if !sleeping, isStarted {
+            sample()
+        }
     }
 
     /// 按需读取一次芯片名与 GPU 核心数（内部会调用 system_profiler，避免启动即拉起子进程）。
@@ -307,35 +316,23 @@ final class MonitorStore: ObservableObject {
         pathMonitor = nil
     }
 
-    /// 按当前可见性、休眠状态与刷新频率（重新）创建采样定时器。
+    /// 按当前休眠状态与刷新频率（重新）创建采样定时器。
     ///
-    /// 本方法无条件幂等：先失效旧定时器，再按当前模式建新的；
-    /// 锁屏或「面板关闭且托盘动画暂停」时彻底停表，实现 0 唤醒。
+    /// 本方法无条件幂等：先失效旧定时器，再按当前频率建新的；
+    /// 仅在锁屏/熄屏时停表，亮屏常驻期间持续采集轻量核心指标，保证图表连贯。
     private func configureTimer() {
         timer?.invalidate()
         timer = nil
         guard isStarted, !isScreenSleeping else { return }
 
-        if isPanelVisible {
-            let interval = refreshRate.interval
-            let newTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.sample() }
-            }
-            // 只放宽、不收紧：允许系统合并唤醒，菜单栏常驻应用更省电。
-            newTimer.tolerance = min(interval * 0.1, 0.5, interval * 0.5)
-            RunLoop.main.add(newTimer, forMode: .common)
-            timer = newTimer
-        } else if isTrayAnimationActive {
-            // 仅托盘常驻且动画运行中：只需要轻量 CPU 负载来调节跑步速度，
-            // 采样间隔放宽至 >= 2s 且容差 0.5s，大幅降低后台唤醒与 CPU 占用。
-            let idleInterval = max(refreshRate.interval, 2.0)
-            let newTimer = Timer(timeInterval: idleInterval, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.sampleIdleCPU() }
-            }
-            newTimer.tolerance = 0.5
-            RunLoop.main.add(newTimer, forMode: .common)
-            timer = newTimer
+        let interval = refreshRate.interval
+        let newTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
         }
+        // 只放宽、不收紧：允许系统合并唤醒，菜单栏常驻应用更省电。
+        newTimer.tolerance = min(interval * 0.1, 0.5, interval * 0.5)
+        RunLoop.main.add(newTimer, forMode: .common)
+        timer = newTimer
     }
 
     func stop() {
@@ -356,28 +353,31 @@ final class MonitorStore: ObservableObject {
         }
     }
 
-    /// 托盘隐藏态极简采样：只读一次 Mach CPU ticks 更新平滑负载并通知托盘动画调速，
-    /// 不触发 SwiftUI @Published 重绘，不调用 GPU/网络/磁盘/音频/蓝牙/进程采集。
-    private func sampleIdleCPU() {
-        guard let value = sampler.cpuUsage() else { return }
-        smoothedCPU = (smoothedCPU ?? value) * 0.4 + value * 0.6
-        onPaceChanged?(pace)
-    }
-
     private func sample() {
         let now = Date()
+        // 若因熄屏休眠等原因出现明显时间断层，先清空过旧历史点，避免图表用一条长直线跨过休眠间隙。
+        let maxHistoryGap = max(refreshRate.interval * 4, 15)
+
         if let value = sampler.cpuUsage() {
             cpu = value
             smoothedCPU = (smoothedCPU ?? value) * 0.4 + value * 0.6
+            if let last = cpuHistory.last, now.timeIntervalSince(last.time) > maxHistoryGap {
+                cpuHistory.removeAll()
+            }
             cpuHistory.append(MetricPoint(time: now, value: value))
             if cpuHistory.count > 60 {
                 cpuHistory.removeFirst(cpuHistory.count - 60)
             }
-            onPaceChanged?(pace)
+            if isTrayAnimationActive {
+                onPaceChanged?(pace)
+            }
         }
         let nextGPU = SystemSampler.gpuUsage()
         if gpuUsage != nextGPU { gpuUsage = nextGPU }
         if let nextGPU {
+            if let last = gpuHistory.last, now.timeIntervalSince(last.time) > maxHistoryGap {
+                gpuHistory.removeAll()
+            }
             gpuHistory.append(MetricPoint(time: now, value: nextGPU))
             if gpuHistory.count > 60 {
                 gpuHistory.removeFirst(gpuHistory.count - 60)
@@ -388,6 +388,9 @@ final class MonitorStore: ObservableObject {
         if let rates = sampler.networkRates(at: now) {
             download = rates.download
             upload = rates.upload
+            if let last = networkHistory.last, now.timeIntervalSince(last.time) > maxHistoryGap {
+                networkHistory.removeAll()
+            }
             networkHistory.append(NetworkPoint(time: now, download: rates.download, upload: rates.upload))
             if networkHistory.count > 120 {
                 networkHistory.removeFirst(networkHistory.count - 120)
@@ -406,6 +409,40 @@ final class MonitorStore: ObservableObject {
             if diskRead != nil { diskRead = nil }
             if diskWrite != nil { diskWrite = nil }
         }
+
+        // 轻量慢指标（温度/内存/磁盘空间/本机电池）：常驻每 15 秒更新，保证打开面板时健康分与各卡片数值立即可用。
+        if lastSlowSample.map({ now.timeIntervalSince($0) >= 15 }) ?? true {
+            lastSlowSample = now
+            let temperatures = SystemSampler.temperatures()
+            if cpuTemperature != temperatures.cpu { cpuTemperature = temperatures.cpu }
+            if gpuTemperature != temperatures.gpu { gpuTemperature = temperatures.gpu }
+            if let mem = SystemSampler.memorySnapshot() {
+                if memoryUsed != mem.usedBytes { memoryUsed = mem.usedBytes }
+                if memoryCompressed != mem.compressedBytes { memoryCompressed = mem.compressedBytes }
+            } else {
+                if memoryUsed != nil { memoryUsed = nil }
+                if memoryCompressed != nil { memoryCompressed = nil }
+            }
+            if let disk = SystemSampler.diskSpace() {
+                if diskAvailable != disk.available { diskAvailable = disk.available }
+                if diskTotal != disk.total { diskTotal = disk.total }
+            } else {
+                if diskAvailable != nil { diskAvailable = nil }
+                if diskTotal != nil { diskTotal = nil }
+            }
+            if let battery = SystemSampler.battery() {
+                if batteryPercentage != battery.percentage { batteryPercentage = battery.percentage }
+                if batteryStatus != battery.status { batteryStatus = battery.status }
+            }
+        }
+
+        if isPanelVisible {
+            refreshPanelMetrics(at: now)
+        }
+    }
+
+    /// 面板专属采集（音量、隐私占用、外设电量、高占用进程）：仅在面板打开时运行，避免后台拉起子进程。
+    private func refreshPanelMetrics(at now: Date) {
         if lastAudioInteraction.map({ now.timeIntervalSince($0) >= 0.45 }) ?? true {
             let audio = audioMonitor.snapshot()
             if audio.volume > 0 { lastNonZeroAudioVolume = audio.volume }
@@ -414,30 +451,9 @@ final class MonitorStore: ObservableObject {
             if audioDeviceName != audio.deviceName { audioDeviceName = audio.deviceName }
             if audioAvailable != audio.available { audioAvailable = audio.available }
         }
-        if let lastSlowSample, now.timeIntervalSince(lastSlowSample) < 15 { return }
-        lastSlowSample = now
+        guard lastPanelSlowSample.map({ now.timeIntervalSince($0) >= 15 }) ?? true else { return }
+        lastPanelSlowSample = now
         refreshPrivacy()
-        let temperatures = SystemSampler.temperatures()
-        if cpuTemperature != temperatures.cpu { cpuTemperature = temperatures.cpu }
-        if gpuTemperature != temperatures.gpu { gpuTemperature = temperatures.gpu }
-        if let mem = SystemSampler.memorySnapshot() {
-            if memoryUsed != mem.usedBytes { memoryUsed = mem.usedBytes }
-            if memoryCompressed != mem.compressedBytes { memoryCompressed = mem.compressedBytes }
-        } else {
-            if memoryUsed != nil { memoryUsed = nil }
-            if memoryCompressed != nil { memoryCompressed = nil }
-        }
-        if let disk = SystemSampler.diskSpace() {
-            if diskAvailable != disk.available { diskAvailable = disk.available }
-            if diskTotal != disk.total { diskTotal = disk.total }
-        } else {
-            if diskAvailable != nil { diskAvailable = nil }
-            if diskTotal != nil { diskTotal = nil }
-        }
-        if let battery = SystemSampler.battery() {
-            if batteryPercentage != battery.percentage { batteryPercentage = battery.percentage }
-            if batteryStatus != battery.status { batteryStatus = battery.status }
-        }
         bluetoothMonitor.refresh()
         refreshPeripherals(at: now)
         refreshProcesses()

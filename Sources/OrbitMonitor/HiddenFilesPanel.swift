@@ -838,13 +838,6 @@ private struct HiddenFileRow: View {
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(p.faint)
                         }
-                        if let modifiedDate = item.modifiedDate, isPossiblyAbandoned(modifiedDate) {
-                            Text(loc.t(.possiblyAbandoned))
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundStyle(p.amber)
-                                .padding(.horizontal, 5).padding(.vertical, 1.5)
-                                .background(p.amber.opacity(0.11), in: Capsule())
-                        }
                     }
                     noteView
                 }
@@ -866,33 +859,23 @@ private struct HiddenFileRow: View {
                 }
                 .frame(width: 82, alignment: .trailing)
 
-                HStack(spacing: 6) {
-                    if let modifiedDate = item.modifiedDate {
-                        let timeStyle = timeAgoStyle(modifiedDate)
-                        Text(modifiedDate.formatted(date: .abbreviated, time: .omitted))
-                            .font(.system(size: 11))
-                            .monospacedDigit()
-                            .foregroundStyle(p.muted)
-                            .lineLimit(1)
-                            .frame(width: 100, alignment: .trailing)
-                        Group {
-                            if let badge = timeStyle.badge {
-                                Text(badge)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(timeStyle.color)
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(timeStyle.color.opacity(0.12), in: Capsule())
-                            }
-                        }
-                        .frame(width: 40, alignment: .leading)
-                    } else {
-                        Text("—")
-                            .font(.system(size: 11))
-                            .foregroundStyle(p.faint)
-                            .frame(width: 100, alignment: .trailing)
-                        Color.clear.frame(width: 40, height: 1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.modifiedDate?.formatted(date: .abbreviated, time: .omitted) ?? "—")
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(item.modifiedDate != nil ? p.muted : p.faint)
+                        .lineLimit(1)
+                    if let badge = timeBadge {
+                        Text(badge.text)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(badge.color)
+                            .padding(.horizontal, 6).padding(.vertical, 1.5)
+                            .background(badge.color.opacity(0.12), in: Capsule())
+                            .fixedSize()
                     }
                 }
+                .frame(width: 96, alignment: .leading)
+                .padding(.leading, 14)
 
                 actionButtons
                     .frame(width: 124, alignment: .trailing)
@@ -945,7 +928,11 @@ private struct HiddenFileRow: View {
                     Button {
                         model.updateTagColor(for: item, color: item.tagColor == color ? nil : color)
                     } label: {
-                        Label(loc.t(color.titleKey), systemImage: item.tagColor == color ? "checkmark.circle.fill" : "circle.fill")
+                        Label {
+                            Text(loc.t(color.titleKey))
+                        } icon: {
+                            Image(nsImage: color.menuSwatchImage(selected: item.tagColor == color))
+                        }
                     }
                 }
                 if item.tagColor != nil {
@@ -1094,15 +1081,13 @@ private struct HiddenFileRow: View {
     }
 
 
-    private func timeAgoStyle(_ date: Date) -> (color: Color, badge: String?) {
-        let days = Calendar.current.dateComponents([.day], from: date, to: Date()).day ?? 0
+    private var timeBadge: (color: Color, text: String)? {
+        guard let modifiedDate = item.modifiedDate else { return nil }
+        let days = Calendar.current.dateComponents([.day], from: modifiedDate, to: Date()).day ?? 0
         if days <= 2 { return (p.accent, loc.t(.timeRecent)) }
+        if days > 365 { return (p.amber, loc.t(.possiblyAbandoned)) }
         if days > 180 { return (p.amber, loc.t(.timeStale)) }
-        return (p.faint, nil)
-    }
-
-    private func isPossiblyAbandoned(_ date: Date) -> Bool {
-        Calendar.current.dateComponents([.day], from: date, to: Date()).day.map { $0 > 365 } ?? false
+        return nil
     }
 
     @ViewBuilder private var actionButtons: some View {
@@ -1207,12 +1192,13 @@ private struct HiddenChildRow: View {
                 .font(.system(size: 11.5))
                 .monospacedDigit()
                 .foregroundStyle(p.muted)
-            if let modifiedDate = item.modifiedDate {
-                Text(modifiedDate.formatted(date: .abbreviated, time: .omitted))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(p.faint)
-                    .frame(width: 76, alignment: .trailing)
-            }
+                .frame(width: 72, alignment: .trailing)
+            Text(item.modifiedDate?.formatted(date: .abbreviated, time: .omitted) ?? "—")
+                .font(.system(size: 10.5))
+                .monospacedDigit()
+                .foregroundStyle(p.faint)
+                .lineLimit(1)
+                .frame(width: 96, alignment: .trailing)
         }
         .padding(.leading, 58).padding(.trailing, 14).padding(.vertical, 5)
     }

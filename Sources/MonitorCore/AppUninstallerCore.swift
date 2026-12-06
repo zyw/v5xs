@@ -587,3 +587,83 @@ public enum AppRemnantScanner {
         ) != nil
     }
 }
+
+/// Snapshot of user selection and expansion state in the uninstaller list.
+public struct UninstallSelectionState: Sendable, Equatable {
+    public var selected: Set<URL>
+    public var chosenFiles: Set<URL>
+    public var expanded: Set<URL>
+
+    public init(
+        selected: Set<URL> = [],
+        chosenFiles: Set<URL> = [],
+        expanded: Set<URL> = []
+    ) {
+        self.selected = selected
+        self.chosenFiles = chosenFiles
+        self.expanded = expanded
+    }
+}
+
+/// Reconciles uninstaller selection state across list refreshes without wiping user choices.
+public enum UninstallSelectionReconciler {
+    public static func reconcile(
+        state: UninstallSelectionState,
+        previousFilesByApp: [URL: [UninstallFile]],
+        refreshedApps: [(url: URL, files: [UninstallFile])]
+    ) -> UninstallSelectionState {
+        guard !state.selected.isEmpty else {
+            return UninstallSelectionState()
+        }
+
+        let selectedPaths = Set(state.selected.map { $0.standardizedFileURL.path })
+        let chosenFilePaths = Set(state.chosenFiles.map { $0.standardizedFileURL.path })
+        let expandedPaths = Set(state.expanded.map { $0.standardizedFileURL.path })
+
+        var previousFilePathsByAppPath: [String: Set<String>] = [:]
+        previousFilePathsByAppPath.reserveCapacity(previousFilesByApp.count)
+        for (appURL, files) in previousFilesByApp {
+            previousFilePathsByAppPath[appURL.standardizedFileURL.path] = Set(
+                files.map { $0.url.standardizedFileURL.path }
+            )
+        }
+
+        var newSelected = Set<URL>()
+        var newChosenFiles = Set<URL>()
+        var newExpanded = Set<URL>()
+
+        for app in refreshedApps {
+            let appPath = app.url.standardizedFileURL.path
+            guard selectedPaths.contains(appPath) else { continue }
+
+            let previousPaths = previousFilePathsByAppPath[appPath]
+            var appChosenFiles: [URL] = []
+
+            for file in app.files {
+                let filePath = file.url.standardizedFileURL.path
+                if chosenFilePaths.contains(filePath) {
+                    appChosenFiles.append(file.url)
+                } else if let previousPaths {
+                    if !previousPaths.contains(filePath) && (file.defaultSelected || filePath == appPath) {
+                        appChosenFiles.append(file.url)
+                    }
+                } else if file.defaultSelected || filePath == appPath {
+                    appChosenFiles.append(file.url)
+                }
+            }
+
+            guard !appChosenFiles.isEmpty else { continue }
+            newSelected.insert(app.url)
+            newChosenFiles.formUnion(appChosenFiles)
+            if expandedPaths.contains(appPath) {
+                newExpanded.insert(app.url)
+            }
+        }
+
+        return UninstallSelectionState(
+            selected: newSelected,
+            chosenFiles: newChosenFiles,
+            expanded: newExpanded
+        )
+    }
+}

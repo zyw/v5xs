@@ -83,6 +83,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case categoryContainerVM, categorySecurityKeys, categoryCloudSync, categoryXDGDirs, categoryOther
     // Hidden Files — Settings
     case settingsScanDepth, scanDepthDescription
+    case settingsTerminalApp, settingsTerminalAppHint, settingsTerminalChooseOther
     // Hidden Files — UI Labels
     case guideDismiss, editNoteTitle, editNoteSave, editNoteCancel
     case copyPathMenu, copyFullPathMenu, revealInFinderMenu, openInTerminalMenu
@@ -518,6 +519,9 @@ public enum Strings {
         .categoryOther: "其他",
         .settingsScanDepth: "隐藏文件扫描深度",
         .scanDepthDescription: "深度越大信息越全，但扫描时间越长",
+        .settingsTerminalApp: "终端应用",
+        .settingsTerminalAppHint: "用于「在终端中打开」操作，自动列出本机已安装的终端应用。",
+        .settingsTerminalChooseOther: "选择其他应用…",
         .guideDismiss: "知道了",
         .editNoteTitle: "编辑备注",
         .editNoteSave: "保存",
@@ -967,6 +971,9 @@ public enum Strings {
         .categoryOther: "其他",
         .settingsScanDepth: "隱藏檔案掃描深度",
         .scanDepthDescription: "深度越大資訊越全，但掃描時間越長",
+        .settingsTerminalApp: "終端應用程式",
+        .settingsTerminalAppHint: "用於「在終端中開啟」操作，自動列出本機已安裝的終端應用程式。",
+        .settingsTerminalChooseOther: "選擇其他應用程式…",
         .guideDismiss: "知道了",
         .editNoteTitle: "編輯備註",
         .editNoteSave: "儲存",
@@ -1416,6 +1423,9 @@ public enum Strings {
         .categoryOther: "Other",
         .settingsScanDepth: "Hidden Files Scan Depth",
         .scanDepthDescription: "Greater depth shows more detail but takes longer",
+        .settingsTerminalApp: "Terminal App",
+        .settingsTerminalAppHint: "Used for “Open in Terminal” actions. Automatically lists installed terminal apps.",
+        .settingsTerminalChooseOther: "Choose Other App…",
         .guideDismiss: "Got it",
         .editNoteTitle: "Edit Note",
         .editNoteSave: "Save",

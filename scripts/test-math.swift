@@ -854,6 +854,89 @@ let selfIdentity = AppIdentity(url: selfApp, displayName: "v5xs", bundleStem: "v
 check(!AppRemnantScanner.canTrash(selfApp, of: selfIdentity, listedFiles: [UninstallFile(url: selfApp, label: "App", bytes: 1)], environment: env),
       "canTrash blocks current app itself")
 
+// 6. 刷新后保留已勾选应用与文件状态
+do {
+    let appA = URL(fileURLWithPath: "/Applications/Apifox.app", isDirectory: true)
+    let appB = URL(fileURLWithPath: "/Applications/Filee.app", isDirectory: true)
+    let appGone = URL(fileURLWithPath: "/Applications/Gone.app", isDirectory: true)
+    let aSupport = URL(fileURLWithPath: "/Users/test/Library/Application Support/Apifox")
+    let aCache = URL(fileURLWithPath: "/Users/test/Library/Caches/Apifox")
+    let aGroup = URL(fileURLWithPath: "/Users/test/Library/Group Containers/group.apifox")
+    let aNewLog = URL(fileURLWithPath: "/Users/test/Library/Logs/Apifox")
+    let aNewGroup = URL(fileURLWithPath: "/Users/test/Library/Group Containers/group.apifox.new")
+    let bSupport = URL(fileURLWithPath: "/Users/test/Library/Application Support/Filee")
+    let goneSupport = URL(fileURLWithPath: "/Users/test/Library/Application Support/Gone")
+
+    let oldFiles: [URL: [UninstallFile]] = [
+        appA: [
+            UninstallFile(url: appA, label: "App", bytes: 100),
+            UninstallFile(url: aSupport, label: "Support", bytes: 20),
+            UninstallFile(url: aCache, label: "Cache", bytes: 10),
+            UninstallFile(url: aGroup, label: "Group", bytes: 5, defaultSelected: false)
+        ],
+        appB: [
+            UninstallFile(url: appB, label: "App", bytes: 50),
+            UninstallFile(url: bSupport, label: "Support", bytes: 10)
+        ],
+        appGone: [
+            UninstallFile(url: appGone, label: "App", bytes: 30),
+            UninstallFile(url: goneSupport, label: "Support", bytes: 5)
+        ]
+    ]
+
+    // 用户勾选了 appA（手动取消了 aCache，手动勾选了默认不选的 aGroup）、appB、appGone；展开了 appA 和 appGone
+    let initial = UninstallSelectionState(
+        selected: [appA, appB, appGone],
+        chosenFiles: [appA, aSupport, aGroup, appB, bSupport, appGone, goneSupport],
+        expanded: [appA, appGone]
+    )
+
+    let refreshed: [(url: URL, files: [UninstallFile])] = [
+        (appA, [
+            UninstallFile(url: appA, label: "App", bytes: 100),
+            UninstallFile(url: aCache, label: "Cache", bytes: 10),
+            UninstallFile(url: aGroup, label: "Group", bytes: 5, defaultSelected: false),
+            UninstallFile(url: aNewLog, label: "Logs", bytes: 8, defaultSelected: true),
+            UninstallFile(url: aNewGroup, label: "GroupNew", bytes: 4, defaultSelected: false)
+        ]),
+        (appB, [
+            UninstallFile(url: appB, label: "App", bytes: 50),
+            UninstallFile(url: bSupport, label: "Support", bytes: 10)
+        ])
+    ]
+
+    let reconciled = UninstallSelectionReconciler.reconcile(
+        state: initial,
+        previousFilesByApp: oldFiles,
+        refreshedApps: refreshed
+    )
+
+    check(reconciled.selected == [appA, appB], "refresh keeps still-installed selected apps and drops vanished apps")
+    check(reconciled.expanded == [appA], "refresh keeps expanded state for remaining selected apps")
+    check(reconciled.chosenFiles.contains(appA), "refresh keeps selected app bundle")
+    check(reconciled.chosenFiles.contains(aGroup), "refresh keeps user-selected non-default file")
+    check(!reconciled.chosenFiles.contains(aCache), "refresh respects user-deselected file")
+    check(!reconciled.chosenFiles.contains(aSupport), "refresh drops vanished file")
+    check(reconciled.chosenFiles.contains(aNewLog), "refresh auto-selects newly discovered defaultSelected file")
+    check(!reconciled.chosenFiles.contains(aNewGroup), "refresh does not auto-select newly discovered non-default file")
+    check(reconciled.chosenFiles.contains(appB) && reconciled.chosenFiles.contains(bSupport), "refresh keeps second selected app and its files")
+    check(!reconciled.chosenFiles.contains(appGone) && !reconciled.chosenFiles.contains(goneSupport), "refresh drops vanished app files")
+
+    // 若已选应用的唯一已勾文件在刷新后消失，则自动取消该应用的勾选与展开状态
+    let onlyRemnantState = UninstallSelectionState(
+        selected: [appB],
+        chosenFiles: [bSupport],
+        expanded: [appB]
+    )
+    let reconciledEmpty = UninstallSelectionReconciler.reconcile(
+        state: onlyRemnantState,
+        previousFilesByApp: oldFiles,
+        refreshedApps: [(appB, [UninstallFile(url: appB, label: "App", bytes: 50)])]
+    )
+    check(reconciledEmpty.selected.isEmpty && reconciledEmpty.chosenFiles.isEmpty && reconciledEmpty.expanded.isEmpty,
+          "refresh deselects app when all its previously chosen files vanished")
+}
+
 // ---- 进程终止安全守卫与 Top 10 进程采样 ----
 let currentUID = getuid()
 let currentPID = getpid()

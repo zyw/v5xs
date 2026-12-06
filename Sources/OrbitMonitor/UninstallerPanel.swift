@@ -281,10 +281,23 @@ private final class UninstallerModel: ObservableObject {
     }
 
     private func replace(with apps: [InstalledApp], markFresh: Bool) {
+        let previousFilesByApp = Dictionary(
+            self.apps.map { ($0.url, $0.files) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let reconciled = UninstallSelectionReconciler.reconcile(
+            state: UninstallSelectionState(
+                selected: selected,
+                chosenFiles: chosenFiles,
+                expanded: expanded
+            ),
+            previousFilesByApp: previousFilesByApp,
+            refreshedApps: apps.map { ($0.url, $0.files) }
+        )
         self.apps = apps
-        selected.removeAll()
-        chosenFiles.removeAll()
-        expanded.removeAll()
+        selected = reconciled.selected
+        chosenFiles = reconciled.chosenFiles
+        expanded = reconciled.expanded
         freshlyScanned = markFresh ? Set(apps.map(\.url)) : []
         loading = false
     }
@@ -872,13 +885,14 @@ private struct UninstallAppRow: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(formatBytes(app.bytes))
                         .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
                         .foregroundStyle(p.ink.opacity(0.92))
                     Text(loc.t(.colSize))
                         .font(.system(size: 10))
                         .foregroundStyle(p.faint)
                 }
-                .frame(minWidth: 84)
-                statusCap.frame(minWidth: 66)
+                .frame(width: 84, alignment: .trailing)
+                statusCap.frame(width: 82, alignment: .center)
                 selectCheckmark
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
@@ -927,6 +941,7 @@ private struct UninstallAppRow: View {
         let text = active ? loc.t(.activeNow) : lastUseText(app.lastUsed)
         return Text(text)
             .font(.system(size: 11, weight: .semibold))
+            .lineLimit(1)
             .foregroundStyle(active ? p.accent : p.muted)
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background((active ? p.accent : p.muted).opacity(active ? 0.14 : 0.12), in: Capsule())

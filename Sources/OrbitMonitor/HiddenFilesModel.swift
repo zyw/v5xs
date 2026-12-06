@@ -429,18 +429,8 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     func openInTerminal(item: HiddenFileItem) {
-        let directory = item.isDirectory ? item.path.path : item.path.deletingLastPathComponent().path
-        let shellEscaped = directory.replacingOccurrences(of: "'", with: "'\\''")
-        let appleScriptEscaped = shellEscaped
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-        let script = """
-        tell application "Terminal"
-            activate
-            do script "cd '\(appleScriptEscaped)'"
-        end tell
-        """
-        NSAppleScript(source: script)?.executeAndReturnError(nil)
+        let directory = item.isDirectory ? item.path : item.path.deletingLastPathComponent()
+        TerminalLauncher.open(directory: directory)
     }
 
     func openWithDefaultEditor(item: HiddenFileItem) {
