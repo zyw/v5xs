@@ -11,10 +11,15 @@ struct ToastState: Equatable {
     }
 }
 
+private struct PendingDeleteTarget {
+    let item: HiddenFileItem
+    let parentID: String?
+}
+
 struct HiddenFilesPanel: View {
     @StateObject private var model = HiddenFilesModel()
     @State private var selectedID: String?
-    @State private var pendingDelete: HiddenFileItem?
+    @State private var pendingDelete: PendingDeleteTarget?
     @State private var noteItem: HiddenFileItem?
     @State private var noteDraft = ""
     @State private var noteTagDraft: DotfileTagColor?
@@ -309,7 +314,8 @@ struct HiddenFilesPanel: View {
     }
 
     @ViewBuilder private var deleteModal: some View {
-        if let item = pendingDelete {
+        if let target = pendingDelete {
+            let item = target.item
             let risk = deleteRiskStyle(item.riskLevel)
             let warnings = resolvedDeleteWarnings(for: item)
             let actionColor = item.riskLevel == .safe ? p.danger : risk.color
@@ -354,9 +360,13 @@ struct HiddenFilesPanel: View {
                             .background((item.isDirectory ? p.blue : p.muted).opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink)
-                            Text("~/\(item.name)")
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Text(model.displayPath(for: item))
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(p.faint)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         }
                         Spacer()
                         Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
@@ -423,7 +433,7 @@ struct HiddenFilesPanel: View {
                         disabled: item.isProtected
                     ) {
                         withAnimation(.easeInOut(duration: 0.3)) {
-                            model.delete(item: item)
+                            model.delete(item: item, parentID: target.parentID)
                         }
                         pendingDelete = nil
                     }
@@ -793,7 +803,7 @@ private struct HiddenFileRow: View {
     let item: HiddenFileItem
     @ObservedObject var model: HiddenFilesModel
     @Binding var selectedID: String?
-    let pendingDelete: Binding<HiddenFileItem?>
+    let pendingDelete: Binding<PendingDeleteTarget?>
     let noteDraft: Binding<String>
     let noteTagDraft: Binding<DotfileTagColor?>
     @Binding var noteItem: HiddenFileItem?
@@ -912,16 +922,19 @@ private struct HiddenFileRow: View {
             noteTagDraft.wrappedValue = item.tagColor
             noteItem = item
         }
-        .accessibilityAction(named: Text(loc.t(.confirmMoveToTrash))) { if !item.isProtected { pendingDelete.wrappedValue = item } }
+        .accessibilityAction(named: Text(loc.t(.confirmMoveToTrash))) {
+            if !item.isProtected {
+                pendingDelete.wrappedValue = PendingDeleteTarget(item: item, parentID: nil)
+            }
+        }
         .contextMenu {
+            Button(loc.t(.copyFileNameMenu)) { model.copyFileName(item: item) }
             Button(loc.t(.copyPathMenu)) { model.copyPath(item: item, absolute: false) }
             Button(loc.t(.copyFullPathMenu)) { model.copyPath(item: item, absolute: true) }
             Divider()
             Button(loc.t(.revealInFinderMenu)) { model.revealInFinder(item: item) }
             Button(loc.t(.openInTerminalMenu)) { model.openInTerminal(item: item) }
-            if !item.isDirectory {
-                Button(loc.t(.openInEditorMenu)) { model.openWithDefaultEditor(item: item) }
-            }
+            Button(loc.t(.openInEditorMenu)) { model.openWithDefaultEditor(item: item) }
             Divider()
             Menu(loc.t(.tagColorLabel)) {
                 ForEach(DotfileTagColor.allCases) { color in
@@ -948,7 +961,9 @@ private struct HiddenFileRow: View {
                 noteItem = item
             }
             Divider()
-            Button(loc.t(.confirmMoveToTrash)) { pendingDelete.wrappedValue = item }.disabled(item.isProtected)
+            Button(loc.t(.confirmMoveToTrash)) {
+                pendingDelete.wrappedValue = PendingDeleteTarget(item: item, parentID: nil)
+            }.disabled(item.isProtected)
         }
     }
 
@@ -1023,7 +1038,12 @@ private struct HiddenFileRow: View {
                 .padding(.leading, 56).padding(.trailing, 12).padding(.bottom, children.isEmpty ? 8 : 4)
 
                 ForEach(children) { child in
-                    HiddenChildRow(item: child)
+                    HiddenChildRow(
+                        item: child,
+                        parentID: item.id,
+                        model: model,
+                        pendingDelete: pendingDelete
+                    )
                 }
                 if !children.isEmpty {
                     Spacer().frame(height: 6)
@@ -1120,7 +1140,7 @@ private struct HiddenFileRow: View {
                 restColor: item.isProtected ? p.faint.opacity(0.4) : p.danger.opacity(0.75),
                 disabled: item.isProtected,
                 helpText: item.isProtected ? loc.t(.protectedFileTooltip) : loc.t(.confirmMoveToTrash)
-            ) { pendingDelete.wrappedValue = item }
+            ) { pendingDelete.wrappedValue = PendingDeleteTarget(item: item, parentID: nil) }
         }
     }
 
@@ -1177,7 +1197,12 @@ private struct HiddenFileSkeletonRow: View {
 
 private struct HiddenChildRow: View {
     let item: HiddenFileItem
+    let parentID: String
+    @ObservedObject var model: HiddenFilesModel
+    let pendingDelete: Binding<PendingDeleteTarget?>
+    @State private var hovering = false
     @Environment(\.appTheme) private var theme
+    @Environment(\.localization) private var loc
     private var p: ThemePalette { theme.palette }
 
     var body: some View {
@@ -1186,21 +1211,82 @@ private struct HiddenChildRow: View {
                 .font(.system(size: 12))
                 .foregroundStyle(item.isDirectory ? p.blue.opacity(0.85) : p.faint)
                 .frame(width: 16)
-            Text(item.name).font(.system(size: 12)).foregroundStyle(p.ink).lineLimit(1)
+            Text(item.name)
+                .font(.system(size: 12))
+                .foregroundStyle(p.ink)
+                .lineLimit(1)
+                .truncationMode(.middle)
             Spacer()
             Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                 .font(.system(size: 11.5))
                 .monospacedDigit()
                 .foregroundStyle(p.muted)
-                .frame(width: 72, alignment: .trailing)
+                .frame(width: 82, alignment: .trailing)
             Text(item.modifiedDate?.formatted(date: .abbreviated, time: .omitted) ?? "—")
                 .font(.system(size: 10.5))
                 .monospacedDigit()
                 .foregroundStyle(p.faint)
                 .lineLimit(1)
-                .frame(width: 96, alignment: .trailing)
+                .frame(width: 96, alignment: .leading)
+                .padding(.leading, 14)
+
+            HStack(spacing: 4) {
+                RowIconButton(
+                    symbol: "folder",
+                    tint: p.accent,
+                    restColor: p.muted,
+                    helpText: loc.t(.revealInFinderMenu)
+                ) { model.revealInFinder(item: item) }
+                RowIconButton(
+                    symbol: "terminal",
+                    tint: p.accent,
+                    restColor: p.muted,
+                    helpText: loc.t(.openInTerminalMenu)
+                ) { model.openInTerminal(item: item) }
+                RowIconButton(
+                    symbol: "arrow.up.forward.app",
+                    tint: p.accent,
+                    restColor: p.muted,
+                    helpText: loc.t(.openInEditorMenu)
+                ) { model.openWithDefaultEditor(item: item) }
+                RowIconButton(
+                    symbol: "trash",
+                    tint: p.danger,
+                    restColor: item.isProtected ? p.faint.opacity(0.4) : p.danger.opacity(0.75),
+                    disabled: item.isProtected,
+                    helpText: item.isProtected ? loc.t(.protectedFileTooltip) : loc.t(.confirmMoveToTrash)
+                ) { pendingDelete.wrappedValue = PendingDeleteTarget(item: item, parentID: parentID) }
+            }
+            .frame(width: 124, alignment: .trailing)
         }
-        .padding(.leading, 58).padding(.trailing, 14).padding(.vertical, 5)
+        .padding(.leading, 12).padding(.trailing, 10).padding(.vertical, 3)
+        .background(hovering ? p.inputBg.opacity(0.85) : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.leading, 46).padding(.trailing, 4)
+        .contentShape(Rectangle())
+        .onHover { active in
+            withAnimation(.easeOut(duration: 0.12)) { hovering = active }
+        }
+        .accessibilityAction(named: Text(loc.t(.revealInFinderMenu))) { model.revealInFinder(item: item) }
+        .accessibilityAction(named: Text(loc.t(.openInTerminalMenu))) { model.openInTerminal(item: item) }
+        .accessibilityAction(named: Text(loc.t(.openInEditorMenu))) { model.openWithDefaultEditor(item: item) }
+        .accessibilityAction(named: Text(loc.t(.confirmMoveToTrash))) {
+            if !item.isProtected {
+                pendingDelete.wrappedValue = PendingDeleteTarget(item: item, parentID: parentID)
+            }
+        }
+        .contextMenu {
+            Button(loc.t(.copyFileNameMenu)) { model.copyFileName(item: item) }
+            Button(loc.t(.copyPathMenu)) { model.copyPath(item: item, absolute: false) }
+            Button(loc.t(.copyFullPathMenu)) { model.copyPath(item: item, absolute: true) }
+            Divider()
+            Button(loc.t(.revealInFinderMenu)) { model.revealInFinder(item: item) }
+            Button(loc.t(.openInTerminalMenu)) { model.openInTerminal(item: item) }
+            Button(loc.t(.openInEditorMenu)) { model.openWithDefaultEditor(item: item) }
+            Divider()
+            Button(loc.t(.confirmMoveToTrash)) {
+                pendingDelete.wrappedValue = PendingDeleteTarget(item: item, parentID: parentID)
+            }.disabled(item.isProtected)
+        }
     }
 }
 

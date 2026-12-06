@@ -100,6 +100,10 @@ final class MonitorStore: ObservableObject {
     @Published var preferredTerminalApp: String {
         didSet { TerminalLauncher.setPreferredIdentifier(preferredTerminalApp) }
     }
+    /// 「用默认编辑器打开」使用的编辑器应用标识（空串表示系统默认，否则为 Bundle ID 或 `.app` 路径）。
+    @Published var preferredEditorApp: String {
+        didSet { EditorLauncher.setPreferredIdentifier(preferredEditorApp) }
+    }
     /// 是否每 24 小时自动检查更新。
     @Published var autoCheckUpdates: Bool {
         didSet { UserDefaults.standard.set(autoCheckUpdates, forKey: "autoCheckUpdates") }
@@ -211,6 +215,7 @@ final class MonitorStore: ObservableObject {
         refreshRate = initialRate
         appCacheDays = AppListCacheSetting.days
         preferredTerminalApp = TerminalLauncher.preferredIdentifier
+        preferredEditorApp = EditorLauncher.preferredIdentifier
         // 默认值：自动检查开、自动下载关、自动安装关。
         // 用 object(forKey:) 而不是 bool(forKey:)，以便区分「未设置」与「设为 false」。
         let hasAutoCheck = defaults.object(forKey: "autoCheckUpdates") != nil

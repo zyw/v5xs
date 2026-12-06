@@ -49,7 +49,7 @@ final class HiddenFilesModel: ObservableObject {
     private let scanner: HiddenFilesScanner
     private let notesStore = DotfileNotesStore.shared
     private let tagsStore = DotfileTagsStore.shared
-    private var lastDeletedItems: [(item: HiddenFileItem, trashedURL: URL)] = []
+    private var lastDeletedItems: [(item: HiddenFileItem, parentID: String?, trashedURL: URL)] = []
     private var deletingIDs = Set<String>()
     private var undoTask: Task<Void, Never>?
     @Published private(set) var batchCleanItems: [HiddenFileItem] = []
@@ -230,7 +230,7 @@ final class HiddenFilesModel: ObservableObject {
         }
     }
 
-    func delete(item: HiddenFileItem) {
+    func delete(item: HiddenFileItem, parentID: String? = nil) {
         guard !item.isProtected, !deletingIDs.contains(item.id) else { return }
         deletingIDs.insert(item.id)
         Task { [weak self] in
@@ -239,8 +239,14 @@ final class HiddenFilesModel: ObservableObject {
             do {
                 let trashedURL = try await self.recycleItem(at: item.path)
                 Task { await self.scanner.invalidateCache() }
-                self.lastDeletedItems = [(item, trashedURL)]
-                self.items.removeAll { $0.id == item.id }
+                self.lastDeletedItems = [(item, parentID, trashedURL)]
+                if let parentID,
+                   let parentIndex = self.items.firstIndex(where: { $0.id == parentID }) {
+                    self.items[parentIndex].children?.removeAll { $0.id == item.id }
+                    self.items[parentIndex].size = max(0, self.items[parentIndex].size - item.size)
+                } else {
+                    self.items.removeAll { $0.id == item.id }
+                }
                 self.totalSize = max(0, self.totalSize - item.size)
                 self.toastMessage = ToastState(message: Strings.current(.toastDeleted)) { [weak self] in self?.undoDelete() }
                 self.undoTask?.cancel()
@@ -257,10 +263,23 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     func undoDelete() {
-        let restoredItems = lastDeletedItems.compactMap { restore(item: $0.item, from: $0.trashedURL) }
-        if !restoredItems.isEmpty {
-            items.append(contentsOf: restoredItems)
-            totalSize += restoredItems.reduce(0) { $0 + $1.size }
+        var restoredAny = false
+        for record in lastDeletedItems {
+            guard let restored = restore(item: record.item, from: record.trashedURL) else { continue }
+            restoredAny = true
+            if let parentID = record.parentID,
+               let parentIndex = items.firstIndex(where: { $0.id == parentID }) {
+                var children = items[parentIndex].children ?? []
+                children.append(restored)
+                children.sort { $0.size > $1.size }
+                items[parentIndex].children = children
+                items[parentIndex].size += restored.size
+            } else {
+                items.append(restored)
+            }
+            totalSize += restored.size
+        }
+        if restoredAny {
             Task { await scanner.invalidateCache() }
         }
         lastDeletedItems = []
@@ -303,11 +322,11 @@ final class HiddenFilesModel: ObservableObject {
                 for item in safeItems { self.deletingIDs.remove(item.id) }
             }
             var failures = 0
-            var cleanedRecords: [(item: HiddenFileItem, trashedURL: URL)] = []
+            var cleanedRecords: [(item: HiddenFileItem, parentID: String?, trashedURL: URL)] = []
             for item in safeItems {
                 do {
                     let trashedURL = try await self.recycleItem(at: item.path)
-                    cleanedRecords.append((item, trashedURL))
+                    cleanedRecords.append((item, nil, trashedURL))
                 } catch {
                     failures += 1
                 }
@@ -434,13 +453,25 @@ final class HiddenFilesModel: ObservableObject {
     }
 
     func openWithDefaultEditor(item: HiddenFileItem) {
-        guard !item.isDirectory else { return }
-        NSWorkspace.shared.open(item.path)
+        EditorLauncher.open(url: item.path)
+    }
+
+    func displayPath(for item: HiddenFileItem) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let fullPath = item.path.path
+        if fullPath.hasPrefix(home) {
+            return "~" + fullPath.dropFirst(home.count)
+        }
+        return fullPath
+    }
+
+    func copyFileName(item: HiddenFileItem) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(item.name, forType: .string)
     }
 
     func copyPath(item: HiddenFileItem, absolute: Bool) {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let text = absolute ? item.path.path : "~" + item.path.path.dropFirst(home.count)
+        let text = absolute ? item.path.path : displayPath(for: item)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }

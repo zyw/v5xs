@@ -1008,6 +1008,25 @@ struct SettingsPanel: View {
                 Text(localization.t(.settingsTerminalAppHint))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+
+                let editors = EditorLauncher.availableEditors(includingSelected: store.preferredEditorApp)
+                HStack {
+                    Picker(localization.t(.settingsEditorApp), selection: $store.preferredEditorApp) {
+                        Text(localization.t(.settingsEditorSystemDefault)).tag(EditorLauncher.systemDefaultID)
+                        ForEach(editors) { editor in
+                            Text(editor.name).tag(editor.id)
+                        }
+                    }
+                    Button(localization.t(.settingsTerminalChooseOther)) {
+                        if let picked = EditorLauncher.pickCustomEditorApp() {
+                            store.preferredEditorApp = picked
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                Text(localization.t(.settingsEditorAppHint))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section(localization.t(.themeLabel)) {

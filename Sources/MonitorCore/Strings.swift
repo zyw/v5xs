@@ -84,9 +84,10 @@ public enum StringKey: String, CaseIterable, Sendable {
     // Hidden Files — Settings
     case settingsScanDepth, scanDepthDescription
     case settingsTerminalApp, settingsTerminalAppHint, settingsTerminalChooseOther
+    case settingsEditorApp, settingsEditorAppHint, settingsEditorSystemDefault
     // Hidden Files — UI Labels
     case guideDismiss, editNoteTitle, editNoteSave, editNoteCancel
-    case copyPathMenu, copyFullPathMenu, revealInFinderMenu, openInTerminalMenu
+    case copyFileNameMenu, copyPathMenu, copyFullPathMenu, revealInFinderMenu, openInTerminalMenu
     case openInEditorMenu, editNoteMenu
     case searchHiddenFilesPlaceholder, scanningHomeDirectory, scanningHelp, refreshHelp
     case noMatchingHiddenFiles, itemsCountFormat, operationFailedTitle, statisticsWithCritical
@@ -522,10 +523,14 @@ public enum Strings {
         .settingsTerminalApp: "终端应用",
         .settingsTerminalAppHint: "用于「在终端中打开」操作，自动列出本机已安装的终端应用。",
         .settingsTerminalChooseOther: "选择其他应用…",
+        .settingsEditorApp: "默认编辑器",
+        .settingsEditorAppHint: "用于「用默认编辑器打开」操作，自动列出本机已安装的编辑器应用。",
+        .settingsEditorSystemDefault: "系统默认",
         .guideDismiss: "知道了",
         .editNoteTitle: "编辑备注",
         .editNoteSave: "保存",
         .editNoteCancel: "取消",
+        .copyFileNameMenu: "复制文件名称",
         .copyPathMenu: "复制路径",
         .copyFullPathMenu: "复制完整路径",
         .revealInFinderMenu: "在 Finder 中显示",
@@ -974,10 +979,14 @@ public enum Strings {
         .settingsTerminalApp: "終端應用程式",
         .settingsTerminalAppHint: "用於「在終端中開啟」操作，自動列出本機已安裝的終端應用程式。",
         .settingsTerminalChooseOther: "選擇其他應用程式…",
+        .settingsEditorApp: "預設編輯器",
+        .settingsEditorAppHint: "用於「用預設編輯器開啟」操作，自動列出本機已安裝的編輯器應用程式。",
+        .settingsEditorSystemDefault: "系統預設",
         .guideDismiss: "知道了",
         .editNoteTitle: "編輯備註",
         .editNoteSave: "儲存",
         .editNoteCancel: "取消",
+        .copyFileNameMenu: "複製檔案名稱",
         .copyPathMenu: "複製路徑",
         .copyFullPathMenu: "複製完整路徑",
         .revealInFinderMenu: "在 Finder 中顯示",
@@ -1426,10 +1435,14 @@ public enum Strings {
         .settingsTerminalApp: "Terminal App",
         .settingsTerminalAppHint: "Used for “Open in Terminal” actions. Automatically lists installed terminal apps.",
         .settingsTerminalChooseOther: "Choose Other App…",
+        .settingsEditorApp: "Default Editor",
+        .settingsEditorAppHint: "Used for “Open in Editor” actions. Automatically lists installed editor apps.",
+        .settingsEditorSystemDefault: "System Default",
         .guideDismiss: "Got it",
         .editNoteTitle: "Edit Note",
         .editNoteSave: "Save",
         .editNoteCancel: "Cancel",
+        .copyFileNameMenu: "Copy File Name",
         .copyPathMenu: "Copy Path",
         .copyFullPathMenu: "Copy Full Path",
         .revealInFinderMenu: "Reveal in Finder",
