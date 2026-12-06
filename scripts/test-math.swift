@@ -615,7 +615,8 @@ check(!sheetNames.isEmpty, "animal sprite directory is readable")
 // 与 StatusAnimal.sheet(for:) 的映射保持一致（这里只校验「有图」这一条约束，
 // 帧边界正确性由 slice 脚本与目视验证保证）。
 let animalsWithSheets = ["cat", "rabbit", "dog", "horse", "dinosaur", "frog",
-                         "chicken", "duck", "fish", "tabbing", "bolt", "dragon", "panda", "tiger"]
+                         "chicken", "duck", "fish", "tabbing", "bolt", "dragon", "panda", "tiger",
+                         "cheetah", "wolf", "deer", "squirrel", "kangaroo", "swallow", "swimmer"]
 for name in animalsWithSheets {
     check(sheetNames.contains(name), "sprite exists for \(name)")
 }
