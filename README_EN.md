@@ -7,7 +7,7 @@ Keep a lively little animal in your macOS menu bar — it runs faster the busier
 v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. It shows a single animal silhouette in the menu bar: the busier the system, the faster it runs, staying smooth even at low load. Left-click opens the floating monitor panel; right-click swaps the character, switches themes, or opens Settings.
 
 <p align="center">
-  <img src="promo/v5xs-shipinhao-cover-landscape.png" width="100%" alt="v5xs v0.3.1 promotional overview" />
+  <img src="promo/v5xs-shipinhao-cover-landscape.png" width="100%" alt="v5xs v0.3.2 promotional overview" />
 </p>
 
 <p align="center">
@@ -91,10 +91,10 @@ v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. 
 
 ### Run directly (recommended)
 
-Download the latest DMG from [Releases](../../releases) (e.g. `v5xs-0.3.1-macOS-26.4-arm64.dmg`) and drag v5xs into the “Applications” folder.
+Download the latest DMG from [Releases](../../releases) (e.g. `v5xs-0.3.2-macOS-26.4-arm64.dmg`) and drag v5xs into the “Applications” folder.
 
 > Gatekeeper may block the first launch (the build is ad-hoc signed); allow it under System Settings → Privacy & Security.
-> Once `0.1.x`, `0.2.0`, `0.3.0` or `0.3.1` is installed, later versions can update themselves from within the app.
+> Once `0.1.x`, `0.2.x`, `0.3.0`, `0.3.1` or `0.3.2` is installed, later versions can update themselves from within the app.
 
 ### Build from source
 

@@ -7,7 +7,7 @@
 v5xs 是一款用 **SwiftUI + AppKit** 编写的原生 macOS 菜单栏系统监控工具。菜单栏只保留一只动物剪影：系统越忙它跑得越快，低负载时依然连贯。左键打开悬浮监控面板，右键即可更换形象、切换主题或进入设置。
 
 <p align="center">
-  <img src="promo/v5xs-shipinhao-cover-landscape.png" width="100%" alt="v5xs v0.3.1 宣传总览图" />
+  <img src="promo/v5xs-shipinhao-cover-landscape.png" width="100%" alt="v5xs v0.3.2 宣传总览图" />
 </p>
 
 <p align="center">
@@ -91,10 +91,10 @@ v5xs 是一款用 **SwiftUI + AppKit** 编写的原生 macOS 菜单栏系统监�
 
 ### 直接运行（推荐）
 
-从 [Releases](../../releases) 下载最新版 DMG（如 `v5xs-0.3.1-macOS-26.4-arm64.dmg`），将 v5xs 拖入“应用程序”文件夹即可。
+从 [Releases](../../releases) 下载最新版 DMG（如 `v5xs-0.3.2-macOS-26.4-arm64.dmg`），将 v5xs 拖入“应用程序”文件夹即可。
 
 > 首次打开可能被 Gatekeeper 拦截（当前为 ad-hoc 签名），在「系统设置 → 隐私与安全性」中允许即可。
-> 已安装 `0.1.x`、`0.2.0`、`0.3.0` 或 `0.3.1` 后，后续版本可以通过应用内自动更新升级。
+> 已安装 `0.1.x`、`0.2.x`、`0.3.0`、`0.3.1` 或 `0.3.2` 后，后续版本可以通过应用内自动更新升级。
 
 ### 从源码构建
 
