@@ -1,0 +1,117 @@
+{
+  "slug": "v5xs-douyin",
+  "brand": {
+    "name": "v5xs",
+    "cnName": "macOS 菜单栏监控与清理",
+    "version": "v0.3.1",
+    "tagline": "看见 Mac 的每一次呼吸 · 免费开源",
+    "badge": "免费开源 · macOS 原生",
+    "url": "github.com/zyw/v5xs",
+    "platforms": "macOS 14+ · SwiftUI + AppKit",
+    "logo": "../Resources/AppIcon.png"
+  },
+  "cover": {
+    "style": "dark-impact",
+    "layout": "auto",
+    "kicker": "免费开源 · Mac 必装神器",
+    "badge": "v0.3.1 · MIT 开源",
+    "titleLandscape": "Mac 又卡又烫？<br />装这个<span class=\"hl\">神仙工具</span>",
+    "titlePortrait": "Mac 又卡又烫？<br />装这个<span class=\"hl\">神仙工具</span>",
+    "subtitle": "21 只奔跑小动物监控 · 隐藏文件 & 残余深度清理",
+    "tags": [
+      { "text": "CPU / GPU / 温度实测", "color": "#10b981" },
+      { "text": "50+ 隐藏文件知识库", "color": "#38bdf8" },
+      { "text": "软件深度卸载不留痕", "color": "#f59e0b" }
+    ],
+    "chipHtml": "零广告 · 原生低耗 · <k>GitHub 免费下载</k>",
+    "footerText": "github.com/zyw/v5xs",
+    "mainShot": "../images/monitor4.png",
+    "subShot": "../images/monitor3.png",
+    "mainShotFit": "cover",
+    "mainLabel": "深林绿 · 实时监控",
+    "subLabel": "午夜蓝 · 暗色主题"
+  },
+  "video": {
+    "style": "dark-cinema",
+    "duration": 24,
+    "bgm": "synthwave",
+    "hook": {
+      "kicker": "WHY IS YOUR MAC SLOW?",
+      "title": "Mac 风扇狂转又发烫<br />到底谁在后台<span style=\"color:#34d399\">吃性能</span>？",
+      "title2": "v5xs v0.3.1<br /><span style=\"color:#34d399\">一眼看穿</span> + 彻底清理",
+      "titleEditorial": "Mac 卡顿发烫？<br /><span>一键揪出元凶</span>",
+      "caption": "Mac 又卡又烫？一眼看穿后台元凶",
+      "items": [
+        { "label": "内存莫名爆满", "tag": "爆红" },
+        { "label": "软件卸载留垃圾", "tag": "残余" },
+        { "label": "隐藏目录吃硬盘", "tag": "隐形" },
+        { "label": "后台自启偷偷跑", "tag": "偷电" }
+      ]
+    },
+    "slides": [
+      {
+        "type": "scroll",
+        "image": "../images/monitor4.png",
+        "scrollStart": 0.0,
+        "scrollEnd": 0.65,
+        "eyebrow": "REALTIME TELEMETRY",
+        "bigNum": "01",
+        "title": "全维度实时监控<br />数据真实不虚标",
+        "sub": "CPU 核心拓扑、GPU 温度、内存压力、音量与隐私占用一屏掌握",
+        "caption": "CPU / GPU / 温度 / 隐私占用 <k>一屏实时看清</k>",
+        "color": "emerald"
+      },
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-hidden-files-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-hidden-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-hidden-16x9.png",
+        "clipStart": 0,
+        "eyebrow": "DOTFILES MANAGER",
+        "bigNum": "02",
+        "title": "Home 隐藏文件<br />揪出数 GB 缓存",
+        "sub": "50+ dotfile 知识库四级风险标注，安全缓存一键释放支持撤销",
+        "caption": "扫描 Home 全部隐藏项 · <k>一键释放数 GB 空间</k>",
+        "color": "amber"
+      },
+      {
+        "type": "screenshot",
+        "image": "../images/uninstall1.png",
+        "focus": { "x": 0.5, "y": 0.48, "scale": 1.3, "start": 0.2, "end": 0.85 },
+        "eyebrow": "DEEP UNINSTALLER",
+        "bigNum": "03",
+        "title": "跨目录深度卸载<br />连根拔除残余项",
+        "sub": "精准扫描 Library、XDG 与临时缓存，逐项核对安全移入废纸篓",
+        "caption": "软件本体 + 关联残余 · <k>一次卸得干干净净</k>",
+        "color": "cobalt"
+      },
+      {
+        "type": "screenshot",
+        "image": "../images/start-item4.png",
+        "eyebrow": "LAUNCH ITEMS",
+        "bigNum": "04",
+        "title": "开机自启总览<br />后台代理一键管",
+        "sub": "按用户登录项、LaunchAgent 与守护进程分组，拒绝开机拖慢",
+        "caption": "21 项自启清晰分组 · <k>一键关闭多余后台</k>",
+        "color": "plum"
+      },
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-monitor-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-monitor-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-monitor-16x9.png",
+        "clipStart": 0,
+        "eyebrow": "21 RUNNING ANIMALS",
+        "bigNum": "05",
+        "title": "21 只奔跑小动物<br />越忙跑得越快",
+        "sub": "SwiftUI 原生极低功耗，四套主题随心换，MIT 协议完全免费",
+        "caption": "21 只奔跑小动物 · <k>原生轻巧免费开源</k>",
+        "color": "vermilion"
+      }
+    ],
+    "finale": {
+      "statement": "轻巧 · 真实 · 一目了然<br />你的 Mac 菜单栏新标配",
+      "flashWords": ["监控", "清缓存", "深卸载", "免费开源"]
+    }
+  }
+}

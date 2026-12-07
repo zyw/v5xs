@@ -1,0 +1,119 @@
+{
+  "slug": "v5xs-shipinhao",
+  "brand": {
+    "name": "v5xs",
+    "cnName": "macOS 菜单栏系统监控与深度清理",
+    "version": "v0.3.1",
+    "tagline": "SwiftUI 原生菜单栏工具：实时监控、隐藏文件管理与深度卸载",
+    "badge": "MIT 免费开源 · macOS 14+",
+    "url": "github.com/zyw/v5xs",
+    "platforms": "macOS 14+ · Apple Silicon & Intel",
+    "logo": "../Resources/AppIcon.png"
+  },
+  "cover": {
+    "style": "editorial-bold",
+    "layout": "auto",
+    "kicker": "开源工具深度实测 · v0.3.1",
+    "badge": "免费开源 · SwiftUI 原生",
+    "titleLandscape": "一个免费开源工具<br />搞定 <span class=\"hl\">Mac 监控与清理</span>",
+    "titlePortrait": "免费开源神器<br /><span class=\"hl\">Mac 监控与清理</span>",
+    "subtitle": "21 只动态动物 · 实时监控 · 隐藏文件 · 深度卸载",
+    "tags": [
+      { "text": "实时系统监控 & 隐私", "color": "#10b981" },
+      { "text": "Home 隐藏文件知识库", "color": "#f59e0b" },
+      { "text": "残余扫描 & 自启管理", "color": "#2563eb" }
+    ],
+    "chipHtml": "无需付费订阅 · <k>v0.3.1 完整开源</k>",
+    "footerText": "github.com/zyw/v5xs · macOS 14+",
+    "mainShot": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/hidden-files.png",
+    "mainShotFit": "contain",
+    "mainLabel": "v5xs v0.3.1 · Home 隐藏文件管理"
+  },
+  "video": {
+    "style": "clean-workflow",
+    "duration": 24,
+    "bgm": "groove",
+    "sfx": true,
+    "accent": "#10b981",
+    "workflowTitle": "v5xs 如何一站式管好你的 Mac",
+    "workflowSubtitle": "从菜单栏实时状态感知，到隐藏文件、残余应用与开机自启深度清理",
+    "hook": {
+      "mode": "typewriter",
+      "typewriterText": "在 macOS 菜单栏养一只「越忙跑得越快」的小动物",
+      "kicker": "MACOS NATIVE UTILITY",
+      "title": "Mac 监控与深度清理<br />一个<span style=\"color:#10b981\">开源工具</span>就够了",
+      "title2": "v5xs v0.3.1<br />轻巧、真实、全链路掌控",
+      "titleEditorial": "一站式搞定<br /><span>Mac 监控与清理</span>",
+      "caption": "SwiftUI 原生开源工具 · 监控清理二合一",
+      "items": [
+        { "label": "性能负载不明", "tag": "盲猜" },
+        { "label": "隐藏文件堆积", "tag": "失控" },
+        { "label": "卸载残留遍地", "tag": "臃肿" },
+        { "label": "自启后台泛滥", "tag": "耗电" }
+      ]
+    },
+    "slides": [
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-monitor-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-monitor-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-monitor-16x9.png",
+        "clipStart": 0,
+        "stepLabel": "实时监控",
+        "termTitle": "v5xs · 实时系统监控",
+        "eyebrow": "STEP 01 · MONITOR",
+        "bigNum": "01",
+        "title": "菜单栏动态小动物<br />核心指标实时掌握",
+        "sub": "21 种形象随 CPU 负载变速奔跑，点开即看温度、内存压力、外设电量与音频隐私",
+        "caption": "21 只动态小动物 · <k>核心状态一屏掌握</k>",
+        "color": "emerald"
+      },
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-hidden-files-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-hidden-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-hidden-16x9.png",
+        "clipStart": 0,
+        "stepLabel": "隐藏文件",
+        "termTitle": "v5xs · Home 隐藏文件管理",
+        "eyebrow": "STEP 02 · DOTFILES",
+        "bigNum": "02",
+        "title": "Home 隐藏文件管理<br />50+ 知识库风险分级",
+        "sub": "快速定位 .gemini / .cache 等大体积隐藏目录，支持七色标签、一键清缓存与撤销",
+        "caption": "全新 Home 隐藏文件管理 · <k>安全清理支持撤销</k>",
+        "color": "amber"
+      },
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-uninstall-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-uninstall-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-uninstall-16x9.png",
+        "clipStart": 0,
+        "stepLabel": "深度卸载",
+        "termTitle": "v5xs · 软件深度卸载",
+        "eyebrow": "STEP 03 · UNINSTALL",
+        "bigNum": "03",
+        "title": "跨目录软件卸载<br />逐项核对彻底清理",
+        "sub": "自动扫描 Library、XDG 与临时目录关联文件，移入废纸篓前逐项确认防误删",
+        "caption": "跨目录扫描残余文件 · <k>彻底卸载不留垃圾</k>",
+        "color": "cobalt"
+      },
+      {
+        "type": "screenshot",
+        "image": "../images/start-item2.png",
+        "stepLabel": "自启与主题",
+        "termTitle": "v5xs · 启动项与主题设置",
+        "eyebrow": "STEP 04 · STARTUP",
+        "bigNum": "04",
+        "title": "启动项分组管控<br />四套主题免费开源",
+        "sub": "登录项与后台代理一键启停，支持四套明暗主题与三语界面，MIT 协议永久免费",
+        "caption": "开机自启一键管控 · <k>四套主题免费开源</k>",
+        "color": "ink"
+      }
+    ],
+    "finale": {
+      "statement": "v5xs v0.3.1<br />简洁克制的 macOS 系统管家",
+      "flashWords": ["实时感知", "智能清理", "深度卸载", "永久开源"]
+    }
+  }
+}

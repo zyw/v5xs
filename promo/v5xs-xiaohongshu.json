@@ -1,0 +1,117 @@
+{
+  "slug": "v5xs-xiaohongshu",
+  "brand": {
+    "name": "v5xs",
+    "cnName": "菜单栏小动物监控",
+    "version": "v0.3.1",
+    "tagline": "菜单栏养只小动物，监控清理一步到位",
+    "badge": "免费开源 · macOS 14+",
+    "url": "github.com/zyw/v5xs",
+    "platforms": "macOS 14+ · SwiftUI 原生",
+    "logo": "../Resources/AppIcon.png"
+  },
+  "cover": {
+    "style": "xhs-viral",
+    "layout": "auto",
+    "kicker": "实测安利 · Mac 宝藏神器",
+    "badge": "免费开源 · v0.3.1",
+    "titleLandscape": "Mac 菜单栏<br />养只<span class=\"hl\">奔跑小动物</span>",
+    "titlePortrait": "Mac 菜单栏<br />养只<span class=\"hl\">奔跑小动物</span>",
+    "subtitle": "越忙跑得越快 · 实时监控 + 隐藏文件 + 深度卸载",
+    "tags": [
+      { "text": "21 种动态小动物", "color": "#10b981" },
+      { "text": "Home 隐藏文件管理", "color": "#f59e0b" },
+      { "text": "残余清理 & 免费开源", "color": "#3b82f6" }
+    ],
+    "chipHtml": "SwiftUI 原生 · <k>免费开源无广告</k>",
+    "footerText": "github.com/zyw/v5xs · macOS 14+",
+    "mainShot": "../images/monitor2.png",
+    "subShot": "../images/monitor4.png",
+    "mainShotFit": "cover",
+    "mainLabel": "晨雾白 · 实时监控",
+    "subLabel": "深林绿 · 暗色主题"
+  },
+  "video": {
+    "style": "pastel-island",
+    "duration": 24,
+    "bgm": "upbeat",
+    "hook": {
+      "kicker": "MAC 用户的日常烦恼",
+      "title": "Mac 越用越卡<br />却不知道谁在<span style=\"color:#059669\">偷跑</span>？",
+      "title2": "在菜单栏养一只<br /><span style=\"color:#10b981\">跑得越快越忙</span>的小动物",
+      "titleEditorial": "Mac 菜单栏<br /><span>宝藏监控神器</span>",
+      "caption": "Mac 突然发烫卡顿？一眼看穿后台真相",
+      "items": [
+        { "label": "后台进程偷跑", "tag": "卡顿" },
+        { "label": "卸载残留垃圾", "tag": "占盘" },
+        { "label": "隐藏文件混乱", "tag": "难清" },
+        { "label": "开机自启泛滥", "tag": "拖慢" }
+      ]
+    },
+    "slides": [
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-monitor-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-monitor-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-monitor-16x9.png",
+        "clipStart": 0,
+        "eyebrow": "LIVE MONITOR",
+        "bigNum": "01",
+        "title": "21 只奔跑小动物<br />状态一眼看懂",
+        "sub": "CPU / GPU / 内存 / 温度 / 电量与音量隐私全览",
+        "caption": "21 种菜单栏小动物 · <k>CPU 越忙跑得越快</k>",
+        "color": "emerald"
+      },
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-hidden-files-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-hidden-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-hidden-16x9.png",
+        "clipStart": 0,
+        "eyebrow": "NEW IN v0.3.1",
+        "bigNum": "02",
+        "title": "Home 隐藏文件<br />智能分级清理",
+        "sub": "内置 50+ dotfile 知识库，四级风险标注支持撤销",
+        "caption": "全新 Home 隐藏文件管理 · <k>一键清理安全缓存</k>",
+        "color": "amber"
+      },
+      {
+        "type": "clip",
+        "video": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/clip-uninstall-16x9.mp4",
+        "poster": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-uninstall-16x9.png",
+        "image": "/Users/jingyuan-mb01/.gemini/antigravity/brain/72a4aec5-dd26-4480-bbee-d57abe2ae14a/scratch/clips/poster-uninstall-16x9.png",
+        "clipStart": 0,
+        "eyebrow": "DEEP UNINSTALL",
+        "bigNum": "03",
+        "title": "软件深度卸载<br />残余一次清空",
+        "sub": "跨目录扫描缓存与偏好设置，逐项核对移入废纸篓",
+        "caption": "深度卸载扫描全量残余 · <k>告别硬盘垃圾堆积</k>",
+        "color": "cobalt"
+      },
+      {
+        "type": "screenshot",
+        "image": "../images/start-item2.png",
+        "eyebrow": "STARTUP MANAGER",
+        "bigNum": "04",
+        "title": "开机自启管家<br />按来源一键开关",
+        "sub": "登录项、LaunchAgent 与守护进程清晰分组管理",
+        "caption": "开机自启按来源分组 · <k>不想要的直接关掉</k>",
+        "color": "plum"
+      },
+      {
+        "type": "screenshot",
+        "image": "../images/setting1.png",
+        "eyebrow": "4 THEMES & 3 LANGUAGES",
+        "bigNum": "05",
+        "title": "四套高颜值主题<br />轻巧免费开源",
+        "sub": "深林绿 / 午夜蓝 / 晨雾白 / 暖纸白，原生低耗常驻",
+        "caption": "四套精致主题 + 三语界面 · <k>MIT 免费开源</k>",
+        "color": "vermilion"
+      }
+    ],
+    "finale": {
+      "statement": "让一只小动物<br />看见 Mac 的每一次呼吸",
+      "flashWords": ["实时监控", "隐藏清理", "深度卸载", "免费开源"]
+    }
+  }
+}
