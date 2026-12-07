@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import MonitorCore
 
@@ -129,7 +130,7 @@ actor HiddenFilesScanner {
                 guard let (index, _) = iterator.next() else { break }
                 let url = topLevel[index]
                 group.addTask {
-                    let item = await Self.calculateSize(url: url, maxDepth: 3, displayDepth: boundedDepth, notes: notes, tagOverrides: tagOverrides)
+                    let item = await Self.calculateSize(url: url, displayDepth: boundedDepth, notes: notes, tagOverrides: tagOverrides)
                     return (index, item)
                 }
             }
@@ -142,7 +143,6 @@ actor HiddenFilesScanner {
                     group.addTask {
                         let nextItem = await Self.calculateSize(
                             url: url,
-                            maxDepth: 3,
                             displayDepth: boundedDepth,
                             notes: notes,
                             tagOverrides: tagOverrides
@@ -224,7 +224,6 @@ actor HiddenFilesScanner {
 
     private static func calculateSize(
         url: URL,
-        maxDepth: Int,
         displayDepth: Int,
         notes: [String: String],
         tagOverrides: [String: String]
@@ -232,7 +231,7 @@ actor HiddenFilesScanner {
         await Task.detached(priority: .userInitiated) {
             var item = makeItem(url: url, depth: displayDepth, notes: notes, tagOverrides: tagOverrides)
             if item.isDirectory {
-                item.size = directorySize(url: url, maxDepth: maxDepth)
+                item.size = directorySize(url: url)
                 item.sizeLoading = false
             }
             return item
@@ -254,7 +253,7 @@ actor HiddenFilesScanner {
         return urls.map { childURL in
             var item = makeItem(url: childURL, depth: depth, notes: notes, tagOverrides: tagOverrides)
             if item.isDirectory {
-                item.size = directorySize(url: childURL, maxDepth: 3)
+                item.size = directorySize(url: childURL)
                 item.sizeLoading = false
             }
             return item
@@ -262,31 +261,232 @@ actor HiddenFilesScanner {
         .sorted { $0.size > $1.size }
     }
 
-    private static func directorySize(url: URL, maxDepth: Int) -> Int64 {
-        guard let enumerator = FileManager.default.enumerator(
-            at: url,
-            includingPropertiesForKeys: [.fileSizeKey, .totalFileAllocatedSizeKey],
-            options: [.skipsPackageDescendants]
-        ) else { return 0 }
-
-        var total: Int64 = 0
-        for case let fileURL as URL in enumerator {
-            guard depth(of: fileURL, relativeTo: url) <= maxDepth else {
-                enumerator.skipDescendants()
-                continue
-            }
-            let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .totalFileAllocatedSizeKey])
-            total += Int64(values?.totalFileAllocatedSize ?? values?.fileSize ?? 0)
-        }
-        return total
+    private struct InodeKey: Hashable, Sendable {
+        let dev: dev_t
+        let ino: ino_t
     }
 
-    private static func depth(of url: URL, relativeTo base: URL) -> Int {
-        let basePath = base.path + "/"
-        guard url.path.hasPrefix(basePath) else { return 0 }
-        let relativePath = url.path.dropFirst(basePath.count)
-        guard !relativePath.isEmpty else { return 0 }
-        return relativePath.components(separatedBy: "/").count
+    /// 全局辅助工作线程上限，避免外层多目录并发时线程过度竞争，
+    /// 同时允许超大目录（如 .gemini）在其他小目录完成后自动利用全部核心。
+    private static let parallelWorkerLimit = max(2, min(8, ProcessInfo.processInfo.activeProcessorCount))
+    private static let parallelWorkerSemaphore = DispatchSemaphore(value: parallelWorkerLimit)
+
+    private final class ParallelFTSScanState: @unchecked Sendable {
+        let subdirs: [String]
+        let rootDev: dev_t
+        private let lock = NSLock()
+        private var nextIndex = 0
+        private var totalBytes: Int64
+        private var seenInodes: Set<InodeKey>
+
+        init(subdirs: [String], rootDev: dev_t, baseBytes: Int64, seenInodes: Set<InodeKey>) {
+            self.subdirs = subdirs
+            self.rootDev = rootDev
+            self.totalBytes = baseBytes
+            self.seenInodes = seenInodes
+        }
+
+        func nextSubdir() -> String? {
+            lock.lock()
+            defer { lock.unlock() }
+            guard nextIndex < subdirs.count else { return nil }
+            let path = subdirs[nextIndex]
+            nextIndex += 1
+            return path
+        }
+
+        func merge(bytes: Int64, hardlinks: [(InodeKey, Int64)]) {
+            lock.lock()
+            defer { lock.unlock() }
+            totalBytes += bytes
+            for (key, size) in hardlinks where seenInodes.insert(key).inserted {
+                totalBytes += size
+            }
+        }
+
+        func result() -> Int64 {
+            lock.lock()
+            defer { lock.unlock() }
+            return totalBytes
+        }
+    }
+
+    /// 使用并发 POSIX fts 完整统计目录的磁盘占用字节数（不限深度、不跟随符号链接、不跨卷、硬链接去重）。
+    /// 对包含较多子目录的大目录自动浅层拆分并分发至共享多核线程池，大幅缩短超大目录扫描耗时。
+    static func directorySize(url: URL) -> Int64 {
+        let rootPath = url.path
+        var rootStat = stat()
+        guard lstat(rootPath, &rootStat) == 0 else { return 0 }
+        let rootDev = rootStat.st_dev
+        if (rootStat.st_mode & S_IFMT) != S_IFDIR {
+            return Int64(rootStat.st_blocks) * 512
+        }
+
+        var baseBytes: Int64 = Int64(rootStat.st_blocks) * 512
+        var seenInodes = Set<InodeKey>()
+        var subdirs: [String] = []
+        expandShallow(
+            dirPath: rootPath,
+            rootDev: rootDev,
+            remainingDepth: 3,
+            targetParallelism: parallelWorkerLimit * 2,
+            baseBytes: &baseBytes,
+            seenInodes: &seenInodes,
+            subdirs: &subdirs
+        )
+
+        if subdirs.isEmpty {
+            return baseBytes
+        }
+
+        // 子目录很少时直接单线程扫描，省去调度开销
+        if subdirs.count == 1 {
+            let (bytes, hardlinks) = ftsSubtreeSize(path: subdirs[0], rootDev: rootDev)
+            var total = baseBytes + bytes
+            for (key, size) in hardlinks where seenInodes.insert(key).inserted {
+                total += size
+            }
+            return total
+        }
+
+        let state = ParallelFTSScanState(
+            subdirs: subdirs,
+            rootDev: rootDev,
+            baseBytes: baseBytes,
+            seenInodes: seenInodes
+        )
+        let helperCount = min(parallelWorkerLimit, subdirs.count - 1)
+        let group = DispatchGroup()
+
+        for _ in 0..<helperCount {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer { group.leave() }
+                parallelWorkerSemaphore.wait()
+                defer { parallelWorkerSemaphore.signal() }
+                drainSubdirs(state: state)
+            }
+        }
+
+        // 当前线程同步参与消费，确保绝无死锁且无需等待信号量即可推进
+        drainSubdirs(state: state)
+        group.wait()
+        return state.result()
+    }
+
+    private static func drainSubdirs(state: ParallelFTSScanState) {
+        var localBytes: Int64 = 0
+        var localHardlinks: [(InodeKey, Int64)] = []
+        while let path = state.nextSubdir() {
+            let (bytes, hardlinks) = ftsSubtreeSize(path: path, rootDev: state.rootDev)
+            localBytes += bytes
+            if !hardlinks.isEmpty {
+                localHardlinks.append(contentsOf: hardlinks)
+            }
+        }
+        if localBytes != 0 || !localHardlinks.isEmpty {
+            state.merge(bytes: localBytes, hardlinks: localHardlinks)
+        }
+    }
+
+    private static func expandShallow(
+        dirPath: String,
+        rootDev: dev_t,
+        remainingDepth: Int,
+        targetParallelism: Int,
+        baseBytes: inout Int64,
+        seenInodes: inout Set<InodeKey>,
+        subdirs: inout [String]
+    ) {
+        guard let dir = opendir(dirPath) else { return }
+        defer { closedir(dir) }
+
+        var childDirs: [String] = []
+        while let ent = readdir(dir) {
+            let name = withUnsafePointer(to: ent.pointee.d_name) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXNAMLEN)) {
+                    String(cString: $0)
+                }
+            }
+            if name == "." || name == ".." { continue }
+            let childPath = dirPath + "/" + name
+            var st = stat()
+            guard lstat(childPath, &st) == 0, st.st_dev == rootDev else { continue }
+
+            if (st.st_mode & S_IFMT) == S_IFDIR {
+                baseBytes += Int64(st.st_blocks) * 512
+                childDirs.append(childPath)
+            } else {
+                let bytes = Int64(st.st_blocks) * 512
+                if bytes > 0 {
+                    if st.st_nlink > 1 {
+                        let key = InodeKey(dev: st.st_dev, ino: st.st_ino)
+                        if seenInodes.insert(key).inserted {
+                            baseBytes += bytes
+                        }
+                    } else {
+                        baseBytes += bytes
+                    }
+                }
+            }
+        }
+
+        if remainingDepth > 1 && childDirs.count < targetParallelism {
+            for childDir in childDirs {
+                expandShallow(
+                    dirPath: childDir,
+                    rootDev: rootDev,
+                    remainingDepth: remainingDepth - 1,
+                    targetParallelism: targetParallelism,
+                    baseBytes: &baseBytes,
+                    seenInodes: &seenInodes,
+                    subdirs: &subdirs
+                )
+            }
+        } else {
+            subdirs.append(contentsOf: childDirs)
+        }
+    }
+
+    private static func ftsSubtreeSize(path: String, rootDev: dev_t) -> (bytes: Int64, hardlinks: [(InodeKey, Int64)]) {
+        guard let cPath = strdup(path) else { return (0, []) }
+        defer { free(cPath) }
+
+        var paths: [UnsafeMutablePointer<CChar>?] = [cPath, nil]
+        let options = FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV
+        guard let fts = paths.withUnsafeMutableBufferPointer({ buf in
+            fts_open(buf.baseAddress, options, nil)
+        }) else {
+            return (0, [])
+        }
+        defer { fts_close(fts) }
+
+        var total: Int64 = 0
+        var hardlinks: [(InodeKey, Int64)] = []
+        var localSeen = Set<InodeKey>()
+
+        while let entry = fts_read(fts) {
+            let info = Int32(entry.pointee.fts_info)
+            switch info {
+            case FTS_F, FTS_SL, FTS_SLNONE, FTS_DEFAULT, FTS_D:
+                guard let statPtr = entry.pointee.fts_statp else { continue }
+                let st = statPtr.pointee
+                if st.st_dev != rootDev { continue }
+                let bytes = Int64(st.st_blocks) * 512
+                if bytes == 0 { continue }
+                if info != FTS_D && st.st_nlink > 1 {
+                    let key = InodeKey(dev: st.st_dev, ino: st.st_ino)
+                    if localSeen.insert(key).inserted {
+                        hardlinks.append((key, bytes))
+                    }
+                } else {
+                    total += bytes
+                }
+            default:
+                continue
+            }
+        }
+        return (total, hardlinks)
     }
 
     private static func hasReadPermission(_ path: URL) -> Bool {
@@ -332,7 +532,7 @@ actor HiddenFilesScanner {
     }
 
     private struct CachedResult: Codable {
-        static let currentSchemaVersion = 2
+        static let currentSchemaVersion = 3
         let schemaVersion: Int?
         let depth: Int
         let result: HiddenFilesScanResult
