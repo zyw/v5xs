@@ -173,8 +173,10 @@ code { padding: 2px 6px; border-radius: 6px; background: rgba(24, 40, 32, .07); 
 }
 .video-tab:hover { border-color: rgba(43, 142, 105, .38); color: var(--mint-deep); }
 .video-tab.is-active { background: #172e23; border-color: #172e23; color: #f1faf2; box-shadow: 0 10px 22px rgba(23, 46, 35, .16); }
-.video-frame { width: 100%; max-width: 100%; overflow: hidden; border: 1px solid rgba(24, 40, 32, .12); border-radius: 26px; background: #111b16; box-shadow: var(--shadow); }
+.video-frame { width: 100%; max-width: 100%; margin-inline: auto; overflow: hidden; border: 1px solid rgba(24, 40, 32, .12); border-radius: 26px; background: #111b16; box-shadow: var(--shadow); transition: max-width .3s ease; }
+.video-frame.is-portrait { max-width: 380px; }
 .promo-video { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #111b16; }
+.video-frame.is-portrait .promo-video { aspect-ratio: 9 / 16; }
 
 .details-section { padding: 112px 0 124px; background: #fff; }
 .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 58px; }

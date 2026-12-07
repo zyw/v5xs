@@ -162,17 +162,20 @@ if (themesSection) {
   });
 }
 
-// Promo Video Switcher (24s / 60s)
+// Promo Video Switcher (Landscape / Portrait / 60s)
 const videoSection = document.querySelector(".video-section");
 if (videoSection) {
   const assetBase = videoSection.dataset.assetBase || "assets/";
   const videoTabs = [...videoSection.querySelectorAll(".video-tab")];
+  const videoFrame = videoSection.querySelector(".video-frame");
   const videoEl = videoSection.querySelector(".promo-video");
   const sourceEl = videoEl?.querySelector("source");
 
   videoTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
       const targetFile = tab.dataset.video;
+      const targetPoster = tab.dataset.cover;
+      const isPortrait = tab.dataset.orientation === "portrait";
       if (!targetFile || !videoEl || !sourceEl) return;
 
       videoTabs.forEach((item) => {
@@ -180,6 +183,13 @@ if (videoSection) {
         item.classList.toggle("is-active", selected);
         item.setAttribute("aria-pressed", String(selected));
       });
+
+      if (videoFrame) {
+        videoFrame.classList.toggle("is-portrait", isPortrait);
+      }
+      if (targetPoster) {
+        videoEl.setAttribute("poster", `${assetBase}${targetPoster}`);
+      }
 
       const wasPlaying = !videoEl.paused;
       sourceEl.setAttribute("src", `${assetBase}${targetFile}`);

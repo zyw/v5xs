@@ -7,12 +7,14 @@ Keep a lively little animal in your macOS menu bar — it runs faster the busier
 v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. It shows a single animal silhouette in the menu bar: the busier the system, the faster it runs, staying smooth even at low load. Left-click opens the floating monitor panel; right-click swaps the character, switches themes, or opens Settings.
 
 <p align="center">
-  <img src="promo/v5xs-promo-cover.png" width="100%" alt="v5xs v0.3.1 promotional overview" />
+  <img src="promo/v5xs-shipinhao-cover-landscape.png" width="100%" alt="v5xs v0.3.1 promotional overview" />
 </p>
 
 <p align="center">
   🎬 <strong>Promo Videos</strong>:
-  <a href="promo/v5xs-promo-24s.mp4">24s Highlight Reel</a> ·
+  <a href="promo/v5xs-shipinhao-24s-clean-workflow-landscape-groove.mp4">24s Landscape Promo (WeChat Channels)</a> ·
+  <a href="promo/v5xs-douyin-24s-dark-cinema-portrait-synthwave.mp4">24s Dark Portrait (Douyin)</a> ·
+  <a href="promo/v5xs-xiaohongshu-24s-pastel-island-portrait-upbeat.mp4">24s Light Portrait (Xiaohongshu)</a> ·
   <a href="promo/v5xs-promo-60s.mp4">60s Full Walkthrough</a>
 </p>
 
@@ -34,19 +36,25 @@ v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. 
 
 ## 📸 Screenshots
 
-| 🖥️ Monitor (Forest) | 🗑️ Uninstaller (Forest) | ⚙️ Startup Items (Forest) | ⚙️ Settings & Themes |
-| --- | --- | --- | --- |
-| <img src="images/monitor4.png" width="220" alt="Monitor panel" /> | <img src="images/uninstall1.png" width="240" alt="Uninstaller" /> | <img src="images/start-item4.png" width="240" alt="Startup items" /> | <img src="images/setting1.png" width="220" alt="Settings & Themes" /> |
-| Live metrics, volume & privacy card, Top 10 processes | Multi-path remnant scan & per-item review | Grouped login items & background agents | 21 animals, 4 themes, monitoring & language settings |
+| 🖥️ Monitor (Forest) | 📁 Home Hidden Files (Forest) | 🗑️ Uninstaller (Forest) | ⚙️ Startup Items (Forest) | ⚙️ Settings & Themes |
+| --- | --- | --- | --- | --- |
+| <img src="images/monitor2.png" width="180" alt="Monitor panel" /> | <img src="images/home3.png" width="220" alt="Home Hidden Files" /> | <img src="images/uninstall1.png" width="220" alt="Uninstaller" /> | <img src="images/start-item4.png" width="220" alt="Startup items" /> | <img src="images/setting1.png" width="200" alt="Settings & Themes" /> |
+| Live metrics, volume & privacy card, Top 10 processes | 50+ dotfile knowledge base, 4-level risk tags & notes | Multi-path remnant scan & per-item review | Grouped login items & background agents | 21 animals, 4 themes, monitoring & language settings |
 
 ### 🎨 Four Themes
 
 | Forest (Dark) | Midnight (Dark) | Mist (Light) | Warm Paper (Light) |
 | --- | --- | --- | --- |
-| <img src="images/monitor4.png" width="210" alt="Monitor panel in Forest Dark theme" /> | <img src="images/monitor3.png" width="210" alt="Monitor panel in Midnight Dark theme" /> | <img src="images/monitor2.png" width="210" alt="Monitor panel in Mist Light theme" /> | <img src="images/monitor.png" width="210" alt="Monitor panel in Warm Paper Light theme" /> |
+| <img src="images/monitor2.png" width="210" alt="Monitor panel in Forest Dark theme" /> | <img src="images/monitor3.png" width="210" alt="Monitor panel in Midnight Dark theme" /> | <img src="images/monitor4.png" width="210" alt="Monitor panel in Mist Light theme" /> | <img src="images/monitor1.png" width="210" alt="Monitor panel in Warm Paper Light theme" /> |
 
 <details>
-<summary>📂 Expand to view more theme screenshots (Uninstaller / Startup Items) & promo assets</summary>
+<summary>📂 Expand to view more theme screenshots (Home Hidden Files / Uninstaller / Startup Items) & promo assets</summary>
+
+#### Home Hidden Files (Four Themes)
+
+| Forest (Dark) | Midnight (Dark) | Mist (Light) | Warm Paper (Light) |
+| --- | --- | --- | --- |
+| <img src="images/home3.png" width="210" alt="Home Hidden Files Forest Dark" /> | <img src="images/home4.png" width="210" alt="Home Hidden Files Midnight Dark" /> | <img src="images/home.png" width="210" alt="Home Hidden Files Mist Light" /> | <img src="images/home2.png" width="210" alt="Home Hidden Files Warm Paper Light" /> |
 
 #### App Uninstaller (Four Themes)
 
@@ -62,11 +70,17 @@ v5xs is a native macOS menu-bar system monitor written in **SwiftUI + AppKit**. 
 
 #### Promo Covers & Videos
 
-| Landscape Cover (4:3) | Portrait Cover (3:4) |
-| --- | --- |
-| <img src="promo/v5xs-cover-4x3.png" width="360" alt="v5xs 4:3 promo cover" /> | <img src="promo/v5xs-cover-3x4.png" width="270" alt="v5xs 3:4 promo cover" /> |
+| WeChat Channels Cover (Clean Workflow) | Douyin Cover (Dark Cinema) | Xiaohongshu Cover (Pastel Island) |
+| --- | --- | --- |
+| <img src="promo/v5xs-shipinhao-cover-landscape.png" width="280" alt="v5xs WeChat Channels landscape cover" /> | <img src="promo/v5xs-douyin-cover-landscape.png" width="280" alt="v5xs Douyin landscape cover" /> | <img src="promo/v5xs-xiaohongshu-cover-landscape.png" width="280" alt="v5xs Xiaohongshu landscape cover" /> |
 
-- 🎬 [24s Highlight Reel](promo/v5xs-promo-24s.mp4)
+| WeChat Channels Portrait (3:4) | Douyin Portrait (3:4) | Xiaohongshu Portrait (3:4) |
+| --- | --- | --- |
+| <img src="promo/v5xs-shipinhao-cover-portrait.png" width="220" alt="v5xs WeChat Channels portrait cover" /> | <img src="promo/v5xs-douyin-cover-portrait.png" width="220" alt="v5xs Douyin portrait cover" /> | <img src="promo/v5xs-xiaohongshu-cover-portrait.png" width="220" alt="v5xs Xiaohongshu portrait cover" /> |
+
+- 🎬 [24s Landscape Promo (WeChat Channels · Clean Workflow)](promo/v5xs-shipinhao-24s-clean-workflow-landscape-groove.mp4)
+- 🎬 [24s Dark Portrait Promo (Douyin · Dark Cinema)](promo/v5xs-douyin-24s-dark-cinema-portrait-synthwave.mp4)
+- 🎬 [24s Light Portrait Promo (Xiaohongshu · Pastel Island)](promo/v5xs-xiaohongshu-24s-pastel-island-portrait-upbeat.mp4)
 - 🎬 [60s Full Walkthrough](promo/v5xs-promo-60s.mp4)
 
 </details>
@@ -121,8 +135,7 @@ This produces a deployable `website/dist/` (both language pages plus all image a
 
 - **Left-click the menu bar animal**: open / close the monitor panel.
 - **Right-click the menu bar animal**: switch character, switch among the 4 themes, pause animation, enable launch at login, check for updates, open Settings, or quit.
-- **Click “App Manager” at the top of the panel**: open the software uninstaller window.
-- The uninstaller window has two tabs at the top: **Uninstall / Startup Items**.
+- **Click “App Manager” at the top of the panel**: open the App Manager window, with three tabs at the top: **Uninstall / Startup Items / ~ Hidden Files**.
 - **Media & Privacy card**: drag the slider to adjust default output volume, click the speaker icon to mute/unmute, or click the gear icon to open macOS Sound Settings (hover to see the active output device name); below it, live indicators show Camera, Microphone, and Audio Output usage.
 - **Right-click menu → Check for Updates…**: opens Settings on the “Updates” section and checks immediately; the item shows the version number once an update is found.
 - **Right-click menu → Settings…**: opens Settings, always on the “General” page. A sidebar splits it into General / Monitoring / Updates / Language / About.

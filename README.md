@@ -7,12 +7,14 @@
 v5xs 是一款用 **SwiftUI + AppKit** 编写的原生 macOS 菜单栏系统监控工具。菜单栏只保留一只动物剪影：系统越忙它跑得越快，低负载时依然连贯。左键打开悬浮监控面板，右键即可更换形象、切换主题或进入设置。
 
 <p align="center">
-  <img src="promo/v5xs-promo-cover.png" width="100%" alt="v5xs v0.3.1 宣传总览图" />
+  <img src="promo/v5xs-shipinhao-cover-landscape.png" width="100%" alt="v5xs v0.3.1 宣传总览图" />
 </p>
 
 <p align="center">
   🎬 <strong>宣传视频</strong>：
-  <a href="promo/v5xs-promo-24s.mp4">24s 精华宣传片</a> ·
+  <a href="promo/v5xs-shipinhao-24s-clean-workflow-landscape-groove.mp4">24s 横屏宣传片（视频号）</a> ·
+  <a href="promo/v5xs-douyin-24s-dark-cinema-portrait-synthwave.mp4">24s 暗色竖屏（抖音）</a> ·
+  <a href="promo/v5xs-xiaohongshu-24s-pastel-island-portrait-upbeat.mp4">24s 浅色竖屏（小红书）</a> ·
   <a href="promo/v5xs-promo-60s.mp4">60s 完整功能介绍</a>
 </p>
 
@@ -34,19 +36,25 @@ v5xs 是一款用 **SwiftUI + AppKit** 编写的原生 macOS 菜单栏系统监�
 
 ## 📸 界面预览
 
-| 🖥️ 监控面板（深林绿） | 🗑️ 软件卸载（深林绿） | ⚙️ 启动项（深林绿） | ⚙️ 设置与主题 |
-| --- | --- | --- | --- |
-| <img src="images/monitor4.png" width="220" alt="监控面板" /> | <img src="images/uninstall1.png" width="240" alt="软件卸载" /> | <img src="images/start-item4.png" width="240" alt="启动项" /> | <img src="images/setting1.png" width="220" alt="设置与主题" /> |
-| 实时监控、音量与隐私融合卡、Top 10 进程 | 跨目录残余扫描与逐项核对清理 | 按来源分组管理登录项与后台代理 | 21 种动物、四套主题、监测与多语言设置 |
+| 🖥️ 监控面板（深林绿） | 📁 Home 隐藏文件（深林绿） | 🗑️ 软件卸载（深林绿） | ⚙️ 启动项（深林绿） | ⚙️ 设置与主题 |
+| --- | --- | --- | --- | --- |
+| <img src="images/monitor2.png" width="180" alt="监控面板" /> | <img src="images/home3.png" width="220" alt="Home 隐藏文件" /> | <img src="images/uninstall1.png" width="220" alt="软件卸载" /> | <img src="images/start-item4.png" width="220" alt="启动项" /> | <img src="images/setting1.png" width="200" alt="设置与主题" /> |
+| 实时监控、音量与隐私融合卡、Top 10 进程 | 50+ 隐藏文件知识库、四级风险标注与标签备注 | 跨目录残余扫描与逐项核对清理 | 按来源分组管理登录项与后台代理 | 21 种动物、四套主题、监测与多语言设置 |
 
 ### 🎨 四套主题外观
 
 | 深林绿（深色） | 午夜蓝（深色） | 晨雾白（浅色） | 暖纸白（浅色） |
 | --- | --- | --- | --- |
-| <img src="images/monitor4.png" width="210" alt="深林绿主题监控面板" /> | <img src="images/monitor3.png" width="210" alt="午夜蓝主题监控面板" /> | <img src="images/monitor2.png" width="210" alt="晨雾白主题监控面板" /> | <img src="images/monitor.png" width="210" alt="暖纸白主题监控面板" /> |
+| <img src="images/monitor2.png" width="210" alt="深林绿主题监控面板" /> | <img src="images/monitor3.png" width="210" alt="午夜蓝主题监控面板" /> | <img src="images/monitor4.png" width="210" alt="晨雾白主题监控面板" /> | <img src="images/monitor1.png" width="210" alt="暖纸白主题监控面板" /> |
 
 <details>
-<summary>📂 展开查看更多主题截图（软件卸载 / 启动项）与宣传物料</summary>
+<summary>📂 展开查看更多主题截图（Home 隐藏文件 / 软件卸载 / 启动项）与宣传物料</summary>
+
+#### Home 隐藏文件（四套主题）
+
+| 深林绿（深色） | 午夜蓝（深色） | 晨雾白（浅色） | 暖纸白（浅色） |
+| --- | --- | --- | --- |
+| <img src="images/home3.png" width="210" alt="Home 隐藏文件 深林绿" /> | <img src="images/home4.png" width="210" alt="Home 隐藏文件 午夜蓝" /> | <img src="images/home.png" width="210" alt="Home 隐藏文件 晨雾白" /> | <img src="images/home2.png" width="210" alt="Home 隐藏文件 暖纸白" /> |
 
 #### 软件卸载（四套主题）
 
@@ -62,11 +70,17 @@ v5xs 是一款用 **SwiftUI + AppKit** 编写的原生 macOS 菜单栏系统监�
 
 #### 宣传海报与视频
 
-| 横版封面（4:3） | 竖版封面（3:4） |
-| --- | --- |
-| <img src="promo/v5xs-cover-4x3.png" width="360" alt="v5xs 横版宣传封面" /> | <img src="promo/v5xs-cover-3x4.png" width="270" alt="v5xs 竖版宣传封面" /> |
+| 视频号横版封面（Clean Workflow） | 抖音横版封面（Dark Cinema） | 小红书横版封面（Pastel Island） |
+| --- | --- | --- |
+| <img src="promo/v5xs-shipinhao-cover-landscape.png" width="280" alt="v5xs 视频号横版封面" /> | <img src="promo/v5xs-douyin-cover-landscape.png" width="280" alt="v5xs 抖音横版封面" /> | <img src="promo/v5xs-xiaohongshu-cover-landscape.png" width="280" alt="v5xs 小红书横版封面" /> |
 
-- 🎬 [24s 精华宣传片](promo/v5xs-promo-24s.mp4)
+| 视频号竖版封面（3:4） | 抖音竖版封面（3:4） | 小红书竖版封面（3:4） |
+| --- | --- | --- |
+| <img src="promo/v5xs-shipinhao-cover-portrait.png" width="220" alt="v5xs 视频号竖版封面" /> | <img src="promo/v5xs-douyin-cover-portrait.png" width="220" alt="v5xs 抖音竖版封面" /> | <img src="promo/v5xs-xiaohongshu-cover-portrait.png" width="220" alt="v5xs 小红书竖版封面" /> |
+
+- 🎬 [24s 横屏宣传片（视频号 · Clean Workflow）](promo/v5xs-shipinhao-24s-clean-workflow-landscape-groove.mp4)
+- 🎬 [24s 暗色竖屏宣传片（抖音 · Dark Cinema）](promo/v5xs-douyin-24s-dark-cinema-portrait-synthwave.mp4)
+- 🎬 [24s 浅色竖屏宣传片（小红书 · Pastel Island）](promo/v5xs-xiaohongshu-24s-pastel-island-portrait-upbeat.mp4)
 - 🎬 [60s 完整功能介绍](promo/v5xs-promo-60s.mp4)
 
 </details>
@@ -121,8 +135,7 @@ bash scripts/build-website.sh
 
 - **左键点击菜单栏动物**：打开 / 关闭监控面板。
 - **右键点击菜单栏动物**：切换动物形象、切换四套主题外观、暂停动画、设置登录启动、检查更新、进入设置或退出。
-- **点按面板顶部「应用管理」按钮（评分卡片右侧）**：打开软件卸载窗口。
-- 卸载窗口顶部可切换 **卸载 / 启动项** 两个标签页。
+- **点按面板顶部「应用管理」按钮（评分卡片右侧）**：打开应用管理窗口，顶部可切换 **卸载 / 启动项 / ~ 隐藏项** 三个标签页。
 - **媒体与隐私卡片**：拖动滑块调节默认输出音量，点击喇叭图标一键静音，点击右侧齿轮跳转系统「声音」设置（悬停可查看当前输出设备名称）；下方同步展示摄像头、麦克风与声音输出占用应用。
 - **右键菜单 → 检查更新…**：打开设置并跳到「更新」分区，同时立即检查一次；发现新版本时菜单项会直接显示版本号。
 - **右键菜单 → 设置…**：打开设置窗口（总是停在「通用」页）。设置页左侧导航分为 通用 / 监测 / 更新 / 语言 / 关于。
