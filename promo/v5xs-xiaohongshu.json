@@ -24,7 +24,7 @@
       { "text": "残余清理 & 免费开源", "color": "#3b82f6" }
     ],
     "chipHtml": "SwiftUI 原生 · <k>免费开源无广告</k>",
-    "footerText": "github.com/zyw/v5xs · macOS 14+",
+    "footerText": "macOS 14+ · SwiftUI 原生",
     "mainShot": "../images/monitor2.png",
     "subShot": "../images/monitor4.png",
     "mainShotFit": "cover",
