@@ -4,8 +4,10 @@
 dist/
 .DS_Store
 
-# 官网打包产物（由 scripts/build-website.sh 生成）
+# 官网打包产物（由 scripts/build-website.sh 生成）与前端依赖
 website/dist/
+website/node_modules/
+website/package-lock.json
 
 # 更新签名私钥，禁止入库
 scripts/update-keys/

@@ -5,8 +5,12 @@
 #   website/dist/                     可直接部署的静态站点目录（对应 website/.openai/hosting.json 的 static.directory）
 #   dist/v5xs-website-<version>.zip   同一份内容的压缩包，便于上传/分发
 #
-# 官网没有任何构建步骤（纯 HTML/CSS/JS，无 CDN、无外部字体），
-# 这里的“打包”= 清理 → 拷贝运行时文件 → 自检引用完整 → 压缩。
+# 官网是纯 HTML/CSS/JS（无 CDN、无外部字体），这里的“打包”=
+# 清理 → 拷贝运行时文件 → 编译压缩（有 Node 时）→ 自检引用完整 → 压缩。
+#
+# 编译压缩：website/build.js 用 esbuild（CSS/JS）与 html-minifier-terser（HTML）
+# 把文本资源压一遍再落盘。依赖 node_modules 由 website/package.json 声明；
+# 若环境里没有 Node/npm，则跳过压缩、直接使用原始文件（产物照常可用）。
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,6 +35,15 @@ cp "$site_src/index.html" "$site_src/style.css" "$site_src/script.js" "$site_out
 cp "$site_src/en/index.html" "$site_out/en/index.html"
 cp "$site_src"/assets/*.png "$site_out/assets/"
 cp "$site_src"/assets/*.mp4 "$site_out/assets/"
+
+# 编译压缩（可选）：website/build.js 用 esbuild + html-minifier-terser
+# 原地覆盖 dist 里的 HTML/CSS/JS。环境缺 Node 或 node_modules 未安装时回退为未压缩产物。
+if command -v node >/dev/null 2>&1; then
+  echo "编译压缩 HTML/CSS/JS（esbuild + html-minifier-terser）"
+  (cd "$site_src" && npm run install:if-needed --silent && node build.js)
+else
+  echo "未检测到 node，跳过编译压缩，直接使用原始文件。"
+fi
 
 # 自检：HTML 里引用的站内资源必须真实存在，避免上线后 404。
 # 关键点：相对引用要按「页面自身所在目录」解析，而不是一律按站点根拼路径
