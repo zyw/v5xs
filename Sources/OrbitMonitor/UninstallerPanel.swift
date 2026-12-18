@@ -399,6 +399,7 @@ private final class UninstallerModel: ObservableObject {
         alert.addButton(withTitle: runningInstances.isEmpty ? Strings.current(.moveToTrash) : Strings.current(.quitAndMoveToTrash))
         alert.addButton(withTitle: Strings.current(.cancel))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
+        TelemetryService.recordFeatureUse()
 
         trashing = true
         defer { trashing = false }

@@ -238,6 +238,7 @@ final class HiddenFilesModel: ObservableObject {
             defer { self.deletingIDs.remove(item.id) }
             do {
                 let trashedURL = try await self.recycleItem(at: item.path)
+                TelemetryService.recordFeatureUse()
                 Task { await self.scanner.invalidateCache() }
                 self.lastDeletedItems = [(item, parentID, trashedURL)]
                 if let parentID,
@@ -332,6 +333,7 @@ final class HiddenFilesModel: ObservableObject {
                 }
             }
             if !cleanedRecords.isEmpty {
+                TelemetryService.recordFeatureUse()
                 Task { await self.scanner.invalidateCache() }
             }
             let cleanedIDs = Set(cleanedRecords.map(\.item.id))

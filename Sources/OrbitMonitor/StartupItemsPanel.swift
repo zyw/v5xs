@@ -341,6 +341,7 @@ final class StartupModel: ObservableObject {
         let newEnabled = !item.enabled
         let ok = StartupScanner.setEnabled(item, enabled: newEnabled)
         if ok {
+            TelemetryService.recordFeatureUse()
             refresh()
         } else {
             error = canToggle(item)

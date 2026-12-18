@@ -11,8 +11,8 @@ enum UpdateState: Equatable, Sendable {
 }
 
 /// 负责「拉清单、比版本、报结果」，不做下载与安装。
-/// 更新源优先读环境变量 V5XS_UPDATE_FEED（便于本地联调），其次读 Info.plist 的 V5XSUpdateFeedURL；
-/// 两者都没有时保持 idle，不发起任何网络请求。
+/// 更新源优先读环境变量 V5XS_UPDATE_FEED（便于本地联调），其次读 Info.plist 的 V5XSUpdateFeedURL，
+/// 两者都未配置时回退到默认的 Kingfisher 稳定通道清单地址。
 @MainActor
 final class UpdateChecker: ObservableObject {
     @Published private(set) var state: UpdateState = .idle
@@ -22,6 +22,9 @@ final class UpdateChecker: ObservableObject {
     let currentVersion: String
     let currentBuild: Int
     let feedURL: URL?
+
+    /// 默认更新清单地址（Kingfisher 稳定通道）。
+    static let defaultFeedURL = "https://kingfisher-api.v5ai.xin/v1/releases/v5xs/update.json?channel=stable"
 
     /// 自动检查的最小间隔：24 小时。
     private static let checkInterval: TimeInterval = 24 * 3_600
@@ -178,7 +181,8 @@ final class UpdateChecker: ObservableObject {
     private static func feedURL(bundle: Bundle, environment: [String: String]) -> URL? {
         let candidates = [
             environment["V5XS_UPDATE_FEED"],
-            bundle.object(forInfoDictionaryKey: "V5XSUpdateFeedURL") as? String
+            bundle.object(forInfoDictionaryKey: "V5XSUpdateFeedURL") as? String,
+            Self.defaultFeedURL
         ]
         for case let text? in candidates {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

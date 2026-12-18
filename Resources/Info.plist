@@ -12,7 +12,7 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.3.2</string>
     <key>CFBundleVersion</key><string>11</string>
-    <key>V5XSUpdateFeedURL</key><string>https://github.com/zyw/v5xs/releases/latest/download/update.json</string>
+    <key>V5XSUpdateFeedURL</key><string>https://kingfisher-api.v5ai.xin/v1/releases/v5xs/update.json?channel=stable</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>

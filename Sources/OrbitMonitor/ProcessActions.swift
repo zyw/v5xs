@@ -65,6 +65,7 @@ enum ProcessActions {
         }
 
         inFlightPIDs.insert(target.pid)
+        TelemetryService.recordFeatureUse()
         Task { @MainActor in
             defer {
                 inFlightPIDs.remove(target.pid)

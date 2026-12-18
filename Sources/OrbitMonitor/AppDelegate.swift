@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         store.start()
         startAutoUpdate()
+        TelemetryService.start()
         store.$animationPaused
             .dropFirst()
             .sink { [weak self] paused in
@@ -182,11 +183,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard isScreenSleeping != sleeping else { return }
         isScreenSleeping = sleeping
         store.setScreenSleeping(sleeping)
+        TelemetryService.setScreenSleeping(sleeping)
         syncAnimationTimer()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         autoUpdateTask?.cancel()
+        TelemetryService.stop()
         store.stop()
         animationTimer?.invalidate()
         animationTimer = nil
@@ -385,6 +388,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = statusItem.button else { return }
         ensurePopoverContentViewController()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        TelemetryService.recordFeatureUse()
     }
 
     @objc private func toggleAnimation() {
@@ -397,11 +401,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 同样走 updateIcon：暂停状态下换动物，应继续显示暂停图标，
         // 而不是把暂停状态悄悄「解开」成一张静止的动物图。
         updateIcon()
+        TelemetryService.recordFeatureUse()
     }
 
     @objc private func selectTheme(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String, let theme = AppTheme(rawValue: name) else { return }
         store.theme = theme
+        TelemetryService.recordFeatureUse()
     }
 
     private func applyAppearance(_ theme: AppTheme) {
@@ -446,6 +452,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 用户点「检查更新」却看到动物和刷新频率，会以为没反应。
     @objc private func checkForUpdates() {
         showSettings(section: .update)
+        TelemetryService.recordFeatureUse()
         Task { await updates.check(force: true) }
     }
 
@@ -530,6 +537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         uninstallerWindow?.makeKeyAndOrderFront(nil)
         (uninstallerWindow as? AlignedTitlebarWindow)?.alignTrafficLights()
         NSApp.activate(ignoringOtherApps: true)
+        TelemetryService.recordFeatureUse()
         NotificationCenter.default.post(
             name: .switchUninstallerTab,
             object: nil,
