@@ -1,6 +1,6 @@
 {
   "name": "v5xs-website",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "v5xs 官网静态资源的编译压缩管线（产物输出到 dist/，由 scripts/build-website.sh 调用）",
   "type": "module",
