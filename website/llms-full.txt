@@ -1,0 +1,84 @@
+# v5xs — Complete Reference for AI Search Engines & LLMs
+
+## Overview / 产品简介
+
+**v5xs** is a free, open-source native macOS menu bar utility written in pure **SwiftUI + AppKit**. Designed as a lightweight, privacy-friendly RunCat alternative and all-in-one Mac companion, v5xs places a single animated animal silhouette in the macOS menu bar whose running speed reflects real-time CPU load. Left-clicking opens a rich floating monitor popover; right-clicking provides quick access to animal selection, themes, and settings.
+
+**v5xs** 是一款用纯 **SwiftUI + AppKit** 编写的免费开源原生 macOS 菜单栏系统监控与清理工具。菜单栏仅保留一只随 CPU 负载变速奔跑的小动物剪影；左键展开全功能悬浮监控面板，右键快速切换动物形象、主题与设置。
+
+- **Official Website (Chinese)**: https://v5xs.v5ai.xin/
+- **Official Website (English)**: https://v5xs.v5ai.xin/en/
+- **GitHub**: https://github.com/zyw/v5xs
+- **Direct Download (Apple Silicon DMG)**: https://kingfisher-api.v5ai.xin/v1/releases/v5xs/download/latest/darwin-aarch64
+- **All Releases (Apple Silicon & Intel)**: https://github.com/zyw/v5xs/releases/latest
+- **Latest Version**: v0.3.3
+- **System Requirements**: macOS 14.0 (Sonoma) or later; supports both Apple Silicon and Intel Macs
+- **Price & License**: Free & Open Source
+- **Supported UI Languages**: Simplified Chinese (简体中文), Traditional Chinese (繁體中文), English
+
+---
+
+## Detailed Feature Breakdown / 核心功能详解
+
+### 1. 21 Animated Menu Bar Animals (21 种动态菜单栏动物)
+CPU utilization drives animation frame rate smoothly even at low load. Includes 21 characters: Cat (猫), Rabbit (兔), Sprinter (短跑手), Lightning (闪电), Dragon (龙), Panda (熊猫), Tiger (老虎), Cheetah (猎豹), Wolf (狼), Deer (鹿), Squirrel (松鼠), Kangaroo (袋鼠), Swallow (燕子), Swimmer (游泳), Dog (狗), Horse (马), Dinosaur (恐龙), Frog (青蛙), Chicken (鸡), Duck (鸭), and Fish (鱼). Pausing switches to a static logo and stops the animation timer to save energy.
+
+### 2. Real-Time System Monitor Panel (实时系统监控面板)
+- **CPU**: Overall usage and core topology.
+- **GPU**: Active utilization and GPU temperature (`GPU xx°C · Chip Name`).
+- **Memory**: Activity Monitor–aligned memory usage, compressed memory, and memory pressure state (Normal / Warning / Critical).
+- **Disk**: Storage health score and live read/write throughput.
+- **Network**: Real-time upload and download speed curves.
+- **Thermal State**: System thermal state indicator.
+- **Top 10 Processes**: Sortable by Memory or CPU with a built-in core system process guard. "Terminate" sends a standard quit to GUI apps first; "Force Quit" requires confirmation and uses a two-stage grace period.
+- **Refresh Rate**: Configurable between 0.5s, 1s, 2s, and 5s. Lightweight core metrics run while the display is awake; heavier process/privacy/peripheral polling runs only when the popover is open.
+
+### 3. Media & Privacy Fusion Card (媒体与隐私融合卡)
+- Slide to adjust default audio output volume, click to mute/unmute, or jump directly to macOS Sound Settings.
+- Powered by CoreAudio process object APIs, displays real-time occupancy status for **Camera**, **Microphone**, and **Audio Output** (including which app is currently playing audio).
+
+### 4. Mac & Bluetooth Peripheral Battery (外设电量)
+- Accurately distinguishes Mac power states: Charging (充电中), Connected to Power (电源已连接), and On Battery (使用电池).
+- Displays connected Bluetooth mouse and keyboard battery percentages in ring indicators alongside the Mac battery.
+
+### 5. Home Hidden Files Manager (Home 隐藏文件管理)
+- Scans all hidden files and directories (dotfiles) under `~`.
+- Built-in knowledge base covering **50+ common dotfiles** with four risk levels: Safe (安全), Caution (谨慎), High Risk (高危), and Forbidden (禁止).
+- Supports seven-color tags, custom notes, filtering by category/tag/keyword, one-click cleanup for whitelisted caches, and nested child item actions (open in Terminal, open in editor, copy name/path).
+- All deletions move items to the macOS Trash with one-click Undo and automatic parent size recalculation.
+
+### 6. Deep App Uninstaller (软件深度卸载)
+- Lists installed apps sortable by name, disk size, last used, or install date, with local scan caching (default 30 days).
+- Scans remnants across `~/Library`, underscore bundle IDs, `Vendor/Product` directories, `~/.*`, XDG directories, and `/var/folders/.../T/`.
+- Keeps `Group Containers` opt-in by default, filters high-risk paths with a built-in blacklist, and runs `launchctl bootout` before removing background LaunchAgents.
+
+### 7. Startup Items Manager (启动项管理)
+- Groups startup items by source: Login Items, LaunchAgents, and LaunchDaemons.
+- Clearly marks system items requiring administrator privileges and provides one-click enable/disable toggles with summary counts.
+
+### 8. Four Built-in Themes & Native Polish (四套主题与原生体验)
+- **Forest (深林绿 · 深色)**
+- **Midnight (午夜蓝 · 深色)**
+- **Mist (晨雾白 · 浅色)**
+- **Warm Paper (暖纸白 · 浅色)**
+- Unified across the monitor popover, Home hidden files window, uninstaller, startup manager, and settings window, featuring a global `4pt` hover-only thin scrollbar.
+
+### 9. Automatic Updates (自动更新)
+- Downloads, verifies **Ed25519-signed** update manifests, and installs updates on background threads without blocking the UI.
+- Displays formatted Markdown release notes directly inside Settings.
+
+---
+
+## Frequently Asked Questions (FAQ / 常见问题)
+
+**Q: Which macOS versions are supported? / v5xs 需要什么系统？**
+A: macOS 14.0 or later. Both Apple Silicon (ARM64) and Intel (x86_64) DMG packages are available on GitHub Releases.
+
+**Q: What if macOS Gatekeeper blocks the first launch? / 第一次打开时被 macOS 拦住怎么办？**
+A: The current build uses an ad-hoc signature. If Gatekeeper displays a warning on first launch, open System Settings → Privacy & Security and click "Open Anyway" (系统设置 → 隐私与安全性 → 仍要打开).
+
+**Q: How do I upgrade from 0.1.x, 0.2.x, or 0.3.x to v0.3.3? / 旧版本如何升级到 v0.3.3？**
+A: Open Settings → Updates and click "Check for Updates" to download, verify the Ed25519 signature, and upgrade automatically—or download the latest DMG and overwrite the existing app.
+
+**Q: Is CPU/GPU temperature available on every Mac? / 所有温度读数都可用吗？**
+A: CPU and GPU temperature readings are verified on Mac14,2. On models where sensor sources cannot be confirmed, v5xs displays "—" while continuing to report system thermal state and all other metrics normally.

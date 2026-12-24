@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 // html-minifier-terser 的 ESM bundle 在 Node 下会探测 XMLHttpRequest 而崩溃，走 CJS 入口。
 const { minify: minifyHtml } = require("./node_modules/html-minifier-terser/dist/htmlminifier.cjs");
-import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
+import { readFile, writeFile, copyFile, mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 const root = new URL(".", import.meta.url).pathname;
@@ -57,6 +57,16 @@ for (const rel of ["index.html", "en/index.html"]) {
   const htmlIn = await readFile(path.join(root, rel), "utf8");
   const htmlOut = await minifyHtml(htmlIn, minifyOptions);
   await writeFile(path.join(outDir, rel), htmlOut);
+}
+
+// ---------- SEO & AI 索引静态文件 ----------
+for (const rel of ["robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt"]) {
+  const srcPath = path.join(root, rel);
+  try {
+    await copyFile(srcPath, path.join(outDir, rel));
+  } catch {
+    // 若文件不存在则跳过
+  }
 }
 
 // ---------- 汇报 ----------

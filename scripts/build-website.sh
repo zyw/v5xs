@@ -33,6 +33,11 @@ mkdir -p "$site_out/en" "$site_out/assets" "$project_dir/dist"
 # 只拷贝运行时需要的文件：.openai/ 是托管平台配置，.DS_Store 是 macOS 垃圾文件，都不应上线。
 cp "$site_src/index.html" "$site_src/style.css" "$site_src/script.js" "$site_out/"
 cp "$site_src/en/index.html" "$site_out/en/index.html"
+for seo_file in robots.txt sitemap.xml llms.txt llms-full.txt; do
+  if [[ -f "$site_src/$seo_file" ]]; then
+    cp "$site_src/$seo_file" "$site_out/$seo_file"
+  fi
+done
 cp "$site_src"/assets/*.png "$site_out/assets/"
 cp "$site_src"/assets/*.mp4 "$site_out/assets/"
 

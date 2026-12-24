@@ -1,0 +1,33 @@
+# v5xs
+
+> v5xs is a free, open-source native macOS menu bar system monitor built with SwiftUI + AppKit. 21 animated menu bar animals run faster as CPU load rises, alongside real-time CPU/GPU/memory/disk/network/thermal stats, audio volume & privacy indicators, Home hidden files management, deep app uninstallation, and startup item control.
+>
+> v5xs 是一款免费开源的原生 macOS 菜单栏系统监控工具（SwiftUI + AppKit）。21 种动态菜单栏动物随 CPU 负载奔跑，集实时系统监控、音量与隐私状态、Home 隐藏文件管理、软件深度卸载与启动项管理于一体。
+
+## Key Facts
+
+- **Website (ZH)**: https://v5xs.v5ai.xin/
+- **Website (EN)**: https://v5xs.v5ai.xin/en/
+- **GitHub Repository**: https://github.com/zyw/v5xs
+- **Latest macOS Download (Apple Silicon)**: https://kingfisher-api.v5ai.xin/v1/releases/v5xs/download/latest/darwin-aarch64
+- **Releases**: https://github.com/zyw/v5xs/releases/latest
+- **Current Version**: v0.3.3
+- **Platform**: macOS 14.0+ (Apple Silicon & Intel)
+- **Pricing**: Free & Open Source
+- **Languages**: 简体中文 (Simplified Chinese), 繁體中文 (Traditional Chinese), English
+
+## Core Capabilities
+
+- **21 Animated Menu Bar Animals**: Cat, rabbit, sprinter, lightning, dragon, panda, tiger, cheetah, wolf, deer, squirrel, kangaroo, swallow, swimmer, dog, horse, dinosaur, frog, chicken, duck, and fish. Speed adapts dynamically to CPU load.
+- **Real-Time System Monitor**: CPU utilization & core topology, GPU activity & temperature, Activity Monitor–aligned memory & pressure, disk health score & read/write throughput, network upload/download curves, thermal state, and Top 10 CPU/memory processes with core-process guard.
+- **Media & Privacy Fusion Card**: Inline default output volume slider, one-click mute, and live Camera, Microphone, and CoreAudio Audio Output active-app indicators.
+- **Peripheral Battery**: Mac charging/power/battery status plus connected Bluetooth mouse and keyboard battery rings.
+- **Home Hidden Files Manager**: Scans all dotfiles & hidden directories in `~` with a 50+ dotfile knowledge base, four risk levels (Safe / Caution / High Risk / Forbidden), seven-color tags, notes, safe whitelist cache cleanup, and trash-with-undo deletion.
+- **Deep App Uninstaller**: Cross-directory remnant scan (`~/Library`, underscore bundle IDs, `Vendor/Product`, `~/.*`, XDG, temp caches), opt-in `Group Containers`, high-risk directory blacklist, and `launchctl bootout` before moving LaunchAgents to Trash.
+- **Startup Items Manager**: Grouped view of Login Items, LaunchAgents, and LaunchDaemons with one-click enable/disable.
+- **Four Built-in Themes**: Forest (Dark), Midnight (Dark), Mist (Light), Warm Paper (Light), unified across all windows.
+- **Signed Auto-Updates**: Background download, Ed25519 manifest signature verification, and rendered Markdown release notes.
+
+## Full Documentation for AI Systems
+
+- [Complete Product Reference (llms-full.txt)](https://v5xs.v5ai.xin/llms-full.txt): Detailed Chinese & English feature specifications, FAQ, installation, and troubleshooting.

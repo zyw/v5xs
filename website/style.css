@@ -263,6 +263,8 @@ code { padding: 2px 6px; border-radius: 6px; background: rgba(24, 40, 32, .07); 
 .faq-list summary::after { content: "+"; position: absolute; right: 4px; top: 20px; color: var(--mint-deep); font-size: 23px; font-weight: 400; }
 .faq-list details[open] summary::after { content: "−"; }
 .faq-list details p { max-width: 610px; margin: -4px 0 23px; color: var(--muted); line-height: 1.8; font-size: 15px; }
+.feedback-section { padding: 112px 0 120px; background: var(--paper); }
+.feedback-container { max-width: 960px; margin: 46px auto 0; }
 .site-footer { background: #17291f; color: #eaf5ec; padding: 60px 0 25px; }
 .footer-main { display: flex; justify-content: space-between; align-items: start; gap: 35px; padding-bottom: 65px; }
 .footer-brand { display: grid; grid-template-columns: 40px auto; align-items: center; gap: 10px; }
@@ -338,6 +340,8 @@ code { padding: 2px 6px; border-radius: 6px; background: rgba(24, 40, 32, .07); 
   .download-panel { width: calc(100% - 24px); padding: 55px 20px; border-radius: 24px; }
   .faq-section { padding: 85px 0; }
   .faq-layout { grid-template-columns: 1fr; gap: 25px; }
+  .feedback-section { padding: 85px 0; }
+  .feedback-container { margin-top: 32px; }
   .footer-main { flex-direction: column; gap: 28px; padding-bottom: 42px; }
   .footer-links { gap: 22px; }
 }

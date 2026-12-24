@@ -1,14 +1,141 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eaf3ec">
   <meta name="description" content="v5xs 是一款原生 macOS 菜单栏系统监控工具。21 只小动物跟着 CPU 节奏奔跑，实时查看系统指标、音量与隐私状态、四套主题，并管理 Home 隐藏文件、深度卸载应用与启动项。">
-  <title>v5xs — 看见 Mac 的每一次呼吸</title>
+  <meta name="keywords" content="v5xs,macOS 菜单栏监控,Mac 系统监控,CPU 监控,GPU 温度,内存监控,菜单栏小动物,RunCat 替代,Mac 软件卸载,Home 隐藏文件管理,Mac 启动项管理,Apple Silicon,开源 Mac 工具">
+  <meta name="author" content="v5xs">
+  <meta name="application-name" content="v5xs">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="baiduspider" content="index, follow">
+  <meta name="applicable-device" content="pc,mobile">
+  <meta http-equiv="Cache-Control" content="no-transform">
+  <meta http-equiv="Cache-Control" content="no-siteapp">
+  <title>v5xs — 看见 Mac 的每一次呼吸 | macOS 原生菜单栏系统监控</title>
+  <link rel="canonical" href="https://v5xs.v5ai.xin/">
+  <link rel="alternate" hreflang="zh-CN" href="https://v5xs.v5ai.xin/">
+  <link rel="alternate" hreflang="en" href="https://v5xs.v5ai.xin/en/">
+  <link rel="alternate" hreflang="x-default" href="https://v5xs.v5ai.xin/">
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="https://v5xs.v5ai.xin/llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="v5xs">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://v5xs.v5ai.xin/">
+  <meta property="og:title" content="v5xs — 看见 Mac 的每一次呼吸">
+  <meta property="og:description" content="原生 macOS 菜单栏系统监控工具：21 种动态菜单栏动物，实时掌握 CPU、GPU、内存、温度与音量隐私，内置 Home 隐藏文件管理、软件深度卸载与启动项管理。">
+  <meta property="og:image" content="https://v5xs.v5ai.xin/assets/promo-shipinhao-cover.png">
+  <meta property="og:image:alt" content="v5xs macOS 菜单栏系统监控与清理工具总览">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="v5xs — 看见 Mac 的每一次呼吸">
+  <meta name="twitter:description" content="21 种菜单栏动态动物跟着系统节奏奔跑，原生 SwiftUI + AppKit 打造的 macOS 监控、清理与启动项管理工具。">
+  <meta name="twitter:image" content="https://v5xs.v5ai.xin/assets/promo-shipinhao-cover.png">
+  <meta name="twitter:image:alt" content="v5xs macOS 菜单栏系统监控与清理工具总览">
   <link rel="icon" type="image/png" href="assets/app-icon.png">
+  <link rel="apple-touch-icon" href="assets/app-icon.png">
   <link rel="stylesheet" href="style.css?v=0.3.3">
   <script defer src="script.js?v=0.3.3"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://v5xs.v5ai.xin/#website",
+        "name": "v5xs",
+        "url": "https://v5xs.v5ai.xin/",
+        "inLanguage": ["zh-CN", "en"],
+        "description": "v5xs 是一款用 SwiftUI + AppKit 编写的原生 macOS 菜单栏系统监控与清理工具。"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://v5xs.v5ai.xin/#software",
+        "name": "v5xs",
+        "alternateName": "v5xs for macOS",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS 14.0 or later",
+        "softwareVersion": "0.3.3",
+        "url": "https://v5xs.v5ai.xin/",
+        "downloadUrl": "https://kingfisher-api.v5ai.xin/v1/releases/v5xs/download/latest/darwin-aarch64",
+        "codeRepository": "https://github.com/zyw/v5xs",
+        "image": "https://v5xs.v5ai.xin/assets/app-icon.png",
+        "screenshot": [
+          "https://v5xs.v5ai.xin/assets/monitor-forest.png",
+          "https://v5xs.v5ai.xin/assets/home-forest.png",
+          "https://v5xs.v5ai.xin/assets/uninstall-forest.png",
+          "https://v5xs.v5ai.xin/assets/startup-forest.png"
+        ],
+        "description": "v5xs 是一款免费开源的原生 macOS 菜单栏系统监控工具。21 种动态小动物随 CPU 负载奔跑，支持实时 CPU/GPU/内存/磁盘/网络/温度监控、音量与摄像头麦克风隐私状态、Top 10 进程管理、Home 隐藏文件管理、软件深度卸载与启动项管理。",
+        "featureList": [
+          "21 种菜单栏动态动物随 CPU 负载调整速度",
+          "实时 CPU、GPU 活跃度与温度、内存压力、磁盘健康与网络速率监控",
+          "媒体音量控制与摄像头、麦克风、声音输出隐私占用提示",
+          "Home 隐藏文件与 dotfile 知识库扫描、四级风险标注与安全清理",
+          "跨目录残余扫描与软件深度卸载（支持 launchctl bootout）",
+          "登录项、LaunchAgent 与 LaunchDaemon 启动项分组管理",
+          "深林绿、午夜蓝、晨雾白、暖纸白四套深浅主题与三语界面",
+          "Ed25519 签名校验的后台自动更新"
+        ],
+        "inLanguage": ["zh-CN", "zh-TW", "en"],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "CNY"
+        }
+      },
+      {
+        "@type": "VideoObject",
+        "name": "v5xs v0.3.2 横屏宣传片",
+        "description": "展示 v5xs 原生 macOS 菜单栏动态动物、实时系统监控面板、四套主题、Home 隐藏文件、软件深度卸载与启动项管理。",
+        "thumbnailUrl": "https://v5xs.v5ai.xin/assets/promo-shipinhao-cover.png",
+        "contentUrl": "https://v5xs.v5ai.xin/assets/promo-shipinhao-24s.mp4",
+        "uploadDate": "2026-12-07"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://v5xs.v5ai.xin/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "v5xs 需要什么系统？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "支持 macOS 14 或更高版本，提供 Apple Silicon 与 Intel 架构的安装包。请在 GitHub Releases 页面选择适合设备的 DMG。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "第一次打开时被 macOS 拦住怎么办？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "当前安装包采用 ad-hoc 签名。首次安装如遇 Gatekeeper 提示，可到“系统设置 → 隐私与安全性”允许打开。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "旧版本如何升级到 v0.3.3？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "已安装 0.1.x、0.2.x 或 0.3.x 的用户可直接打开「设置 → 更新」点击「检查更新」，应用会在后台下载、验签并完成升级；也可下载新版 DMG 覆盖安装。"
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "所有温度读数都可用吗？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "CPU / GPU 温度读取目前针对已验证的 Mac14,2 机型；其他机型若无法确认数据来源，会显示“—”并继续展示系统热状态，其他监控功能不受影响。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -23,6 +150,7 @@
       <a href="#video">视频</a>
       <a href="#details">更多细节</a>
       <a href="#faq">常见问题</a>
+      <a href="#feedback">反馈</a>
     </div>
     <div class="nav-actions">
       <div class="language-switch" aria-label="语言">
@@ -266,16 +394,39 @@
         </div>
       </div>
     </section>
+
+    <section class="feedback-section" id="feedback">
+      <div class="container">
+        <div class="section-heading reveal">
+          <p class="eyebrow">留言与问题反馈</p>
+          <h2>有问题或想法，<br><span class="accent-text">直接告诉我们。</span></h2>
+          <p>欢迎分享使用体验、反馈 Bug 或提出功能建议，支持直接粘贴截图。</p>
+        </div>
+        <div class="feedback-container reveal">
+          <div id="kf-feedback"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-main">
       <div class="footer-brand"><img src="assets/app-icon.png" alt="" width="40" height="40"><strong>v5xs</strong><p>Mac 的状态，一眼就懂。</p></div>
-      <div class="footer-links"><a href="#features">功能</a><a href="#themes">主题</a><a href="#video">视频</a><a href="#details">细节</a><a href="https://kingfisher-api.v5ai.xin/v1/releases/v5xs/download/latest/darwin-aarch64">下载</a><a href="https://github.com/zyw/v5xs">GitHub</a></div>
+      <div class="footer-links"><a href="#features">功能</a><a href="#themes">主题</a><a href="#video">视频</a><a href="#details">细节</a><a href="#feedback">反馈</a><a href="https://kingfisher-api.v5ai.xin/v1/releases/v5xs/download/latest/darwin-aarch64">下载</a><a href="https://github.com/zyw/v5xs">GitHub</a></div>
     </div>
     <div class="container footer-bottom"><span>© 2026 v5xs</span><span>为 macOS 而做 · <a href="en/" lang="en" hreflang="en">English</a></span></div>
   </footer>
   <!-- 网站监测 -->
   <script defer src="https://kingfisher-api.v5ai.xin/v1/collect/probe.js" data-site-key="v5xs_website"></script>
+  <!-- 官网留言与问题收集组件 (Shadow DOM 样式隔离，不影响站点样式) -->
+  <script
+    defer
+    src="https://kingfisher-api.v5ai.xin/v1/feedback/widget.js"
+    data-site-key="v5xs_website"
+    data-mount="#kf-feedback"
+    data-page-path="*"
+    data-theme="auto"
+    data-lang="zh-CN"
+  ></script>
 </body>
 </html>
