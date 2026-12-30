@@ -11,3 +11,6 @@ website/package-lock.json
 
 # 更新签名私钥，禁止入库
 scripts/update-keys/
+
+# 本地部署密钥（如 BUBO_TOKEN），禁止入库
+.env.local

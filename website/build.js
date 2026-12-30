@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 // html-minifier-terser 的 ESM bundle 在 Node 下会探测 XMLHttpRequest 而崩溃，走 CJS 入口。
 const { minify: minifyHtml } = require("./node_modules/html-minifier-terser/dist/htmlminifier.cjs");
-import { readFile, writeFile, copyFile, mkdir, stat } from "node:fs/promises";
+import { readFile, writeFile, copyFile, mkdir, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 const root = new URL(".", import.meta.url).pathname;
@@ -44,7 +44,7 @@ await writeFile(path.join(outDir, "script.js"), js.outputFiles[0].text);
 
 // ---------- HTML ----------
 // 压缩选项刻意保守：不合并/改写属性、不删除引号内的空白语义，
-// 只折叠空白、去除注释（保留条件注释与 <!-- 网站监测 --> 这类无功能注释一并去掉，不影响运行）。
+// 只折叠空白、去除无功能注释（不影响运行）。
 const minifyOptions = {
   collapseWhitespace: true,
   removeComments: true,
@@ -57,6 +57,14 @@ for (const rel of ["index.html", "en/index.html"]) {
   const htmlIn = await readFile(path.join(root, rel), "utf8");
   const htmlOut = await minifyHtml(htmlIn, minifyOptions);
   await writeFile(path.join(outDir, rel), htmlOut);
+}
+
+// ---------- 静态资源（图片与视频） ----------
+const assetsSrc = path.join(root, "assets");
+const assetsOut = path.join(outDir, "assets");
+for (const name of await readdir(assetsSrc)) {
+  if (name.startsWith(".")) continue;
+  await copyFile(path.join(assetsSrc, name), path.join(assetsOut, name));
 }
 
 // ---------- SEO & AI 索引静态文件 ----------

@@ -6,10 +6,17 @@
   "type": "module",
   "scripts": {
     "build": "node build.js",
+    "deploy": "node build.js && bubo-deploy",
     "install:if-needed": "test -d node_modules || npm install --no-fund --no-audit"
+  },
+  "bubo": {
+    "endpoint": "https://bubo-admin.v5ai.xin",
+    "site": "v5xs",
+    "dir": "dist"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
-    "html-minifier-terser": "^7.2.0"
+    "html-minifier-terser": "^7.2.0",
+    "@v5ai/bubo-deploy": "^0.1.2"
   }
 }
